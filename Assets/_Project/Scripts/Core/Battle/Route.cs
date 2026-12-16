@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using Game.Core.Grid;
+using Game.Core.Mathematics;
+
+namespace Game.Core.Battle
+{
+    /// <summary>
+    /// A path through cell centres, parametrised by travelled distance (in cells).
+    /// Enemies only store a distance; the route turns it into a position and a heading.
+    /// </summary>
+    public sealed class Route
+    {
+        private readonly Vec2[] _points;
+
+        // _cumulative[i] = distance from the start to _points[i].
+        private readonly float[] _cumulative;
+
+        public Route(IReadOnlyList<GridCoord> cells)
+        {
+            if (cells == null || cells.Count == 0)
+            {
+                throw new ArgumentException("A route needs at least one cell.", nameof(cells));
+            }
+
+            _points = new Vec2[cells.Count];
+            _cumulative = new float[cells.Count];
+            var cellList = new GridCoord[cells.Count];
+            for (var i = 0; i < cells.Count; i++)
+            {
+                cellList[i] = cells[i];
+                _points[i] = new Vec2(cells[i].X, cells[i].Y);
+                if (i > 0)
+                {
+                    _cumulative[i] = _cumulative[i - 1] + Vec2.Distance(_points[i - 1], _points[i]);
+                }
+            }
+
+            Cells = cellList;
+        }
+
+        public IReadOnlyList<GridCoord> Cells { get; }
+
+        public float TotalLength => _cumulative[_cumulative.Length - 1];
+
+        public Vec2 Start => _points[0];
+
+        public Vec2 End => _points[_points.Length - 1];
+
+        /// <summary>Position and unit heading at the given distance (clamped to the route).</summary>
+        public void Sample(float distance, out Vec2 position, out Vec2 direction)
+        {
+            if (_points.Length == 1)
+            {
+                position = _points[0];
+                direction = Vec2.Zero;
+                return;
+            }
+
+            if (distance <= 0f)
+            {
+                position = _points[0];
+                direction = (_points[1] - _points[0]).Normalized;
+                return;
+            }
+
+            var last = _points.Length - 1;
+            if (distance >= TotalLength)
+            {
+                position = _points[last];
+                direction = (_points[last] - _points[last - 1]).Normalized;
+                return;
+            }
+
+            var segment = FindSegment(distance);
+            var segmentLength = _cumulative[segment + 1] - _cumulative[segment];
+            var t = (distance - _cumulative[segment]) / segmentLength;
+            position = Vec2.Lerp(_points[segment], _points[segment + 1], t);
+            direction = (_points[segment + 1] - _points[segment]).Normalized;
+        }
+
+        /// <summary>Index i of the segment [i, i+1] that contains the distance (binary search).</summary>
+        private int FindSegment(float distance)
+        {
+            var low = 0;
+            var high = _cumulative.Length - 2;
+            while (low < high)
+            {
+                var mid = (low + high + 1) / 2;
+                if (_cumulative[mid] <= distance)
+                {
+                    low = mid;
+                }
+                else
+                {
+                    high = mid - 1;
+                }
+            }
+
+            return low;
+        }
+    }
+}

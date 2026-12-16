@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "enemies": [
+    {
+      "id": "raider",
+      "nameKey": "enemy.raider.name",
+      "model": "enemy_raider",
+      "movement": "ground",
+      "maxHp": 30,
+      "speed": 1.5,
+      "baseDamage": 1,
+      "exp": 1
+    }
+  ]
+}

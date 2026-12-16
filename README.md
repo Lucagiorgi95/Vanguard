@@ -5,7 +5,7 @@ Costruisci un mazzo, sconfiggi i nemici per guadagnare EXP e a ogni level-up sce
 
 Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md).
 
-**Stato:** M0 completata (progetto, pacchetti, assembly, scene vuote, test).
+**Stato:** M1 completata. C'è una battaglia di prova: griglia, strada, nemici che arrivano alla base, HP della base, telecamera, dati JSON validati. Le torri arrivano con M2.
 
 ## Requisiti
 
@@ -32,11 +32,27 @@ Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md)
 
 ## Giocare nell'Editor
 
-1. Apri la scena `Assets/_Project/Scenes/Boot.unity`.
-2. Premi **Play**.
-   - Boot carica subito MainMenu, che per ora mostra solo il titolo.
+1. Apri la scena `Assets/_Project/Scenes/Boot.unity` e premi **Play**.
+   - Boot carica e valida i dati JSON, poi apre il menu principale.
+2. Premi **Battaglia di prova**.
+   - In alternativa, apri direttamente `Battle.unity` e premi Play: ogni scena funziona anche da sola.
 
-Le scene vanno sempre avviate da Boot: dalla milestone M1 Boot carica e valida i dati JSON prima di proseguire.
+### Comandi in battaglia
+
+| Tasto | Azione |
+|---|---|
+| W A S D / frecce | Sposta la telecamera |
+| Mouse sul bordo dello schermo | Sposta la telecamera |
+| Tasto centrale + trascina | Sposta la telecamera |
+| Rotella | Zoom |
+| Q / E | Ruota la telecamera |
+| R | Ricomincia la battaglia |
+
+Per ora (M1) un nemico di prova parte ogni 2,5 secondi e, senza torri, la base cade dopo circa un minuto. Le torri arrivano con M2.
+
+### Se i dati hanno errori
+
+Al Play, ogni problema nei JSON compare in console come `[Data] [file.json] …`, con il file e la voce colpevole. Con errori il gioco si ferma in Boot. I file stanno in `Assets/StreamingAssets/Data/`: il formato è descritto in [docs/DESIGN.md](docs/DESIGN.md#4-dati-assetsstreamingassetsdata).
 
 ## Test
 
@@ -53,9 +69,29 @@ Le scene vanno sempre avviate da Boot: dalla milestone M1 Boot carica e valida i
 
 | Menu | Cosa fa |
 |---|---|
+| *Tools → Setup → Run All* | Esegue tutti i passi qui sotto, in ordine. Si può ripetere senza rischi. |
 | *Tools → Setup → Project (M0)* | Crea cartelle e scene mancanti, configura Player e Build Settings, importa le risorse di TextMeshPro. Non sovrascrive scene già esistenti. |
+| *Tools → Setup → Placeholder Art (M1)* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`) e li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
+| *Tools → Setup → Scenes (M1)* | Aggiunge il pulsante al menu e prepara la scena Battle (telecamera, luce, bootstrap, HUD). Crea solo gli oggetti mancanti. |
 
 Le scene e i prefab si creano solo tramite questi script o dall'Editor, mai modificando a mano i file YAML.
+
+### Cambiare un modello
+
+I dati nominano i modelli con un ID (es. `"model": "enemy_raider"`). Per usare un modello diverso:
+
+1. Apri `Assets/_Project/Settings/ModelRegistry.asset`.
+2. Trascina il nuovo prefab sulla voce con quell'ID.
+
+La logica di gioco non cambia. Un ID senza prefab compare in gioco come un cubo magenta, con un avviso in console.
+
+### Opzioni da riga di comando (per i test automatici)
+
+| Opzione | Effetto |
+|---|---|
+| `-startScene Battle` | Boot salta il menu e apre la scena indicata |
+| `-captureScreenshot C:\percorso\shot.png` | Salva uno screenshot dopo qualche secondo, poi chiude il gioco |
+| `-captureDelay 20` | Secondi prima dello screenshot (default 8) |
 
 ## Build per Windows
 
@@ -75,9 +111,11 @@ Assets/
     Scripts/Editor/        Game.Editor: script di setup e build
     Tests/EditMode/        Game.Tests.EditMode: test delle regole (NUnit)
     Scenes/                Boot, MainMenu, DeckBuilder, ChapterSelect, Battle
-    Settings/              asset URP e azioni dell'Input System
-    Prefabs/ Materials/ Art/ (Art/Kenney per il Kenney Tower Defense Kit)
-  StreamingAssets/Data/    contenuti JSON (da M1)
+    Settings/              asset URP, azioni dell'Input System, ModelRegistry
+    Prefabs/Placeholder/   modelli placeholder generati (primitive)
+    Materials/Placeholder/ materiali URP a tinta unita generati
+    Art/Kenney/            qui va il Kenney Tower Defense Kit (fase 2)
+  StreamingAssets/Data/    contenuti JSON: config, enemies, chapters, strings_it, ...
 docs/DESIGN.md             design, formule, decisioni
 tools/run-tests.ps1        test da riga di comando
 ```

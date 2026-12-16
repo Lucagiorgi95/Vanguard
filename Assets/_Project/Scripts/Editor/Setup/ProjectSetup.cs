@@ -300,21 +300,9 @@ namespace Game.EditorTools.Setup
             }
         }
 
-        /// <summary>Creates a folder (and its parents) through the AssetDatabase so .meta files are generated.</summary>
         private static void EnsureFolder(string folder)
         {
-            if (AssetDatabase.IsValidFolder(folder))
-            {
-                return;
-            }
-
-            var parent = Path.GetDirectoryName(folder)?.Replace('\\', '/');
-            if (!string.IsNullOrEmpty(parent))
-            {
-                EnsureFolder(parent);
-            }
-
-            AssetDatabase.CreateFolder(parent, Path.GetFileName(folder));
+            SetupUtility.EnsureFolder(folder);
         }
     }
 }

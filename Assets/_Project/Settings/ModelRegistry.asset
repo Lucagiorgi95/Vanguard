@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e060308a707b283408f1f01eb2847295, type: 3}
+  m_Name: ModelRegistry
+  m_EditorClassIdentifier: Game.Presentation::Game.Presentation.Art.ModelRegistry
+  entries:
+  - id: tile_ground
+    prefab: {fileID: 2910868065668157302, guid: 54f794548b3dcce419d4d20f3e66367e, type: 3}
+  - id: tile_road
+    prefab: {fileID: 3443760735918326479, guid: cda7208135413924ea09bc6744c63683, type: 3}
+  - id: tile_blocked
+    prefab: {fileID: 8968455692937559506, guid: d2200fa2f984095429519310c2d11821, type: 3}
+  - id: spawn_portal
+    prefab: {fileID: 441182519738312420, guid: 4b007377b84d2bd43aace52ce775c02a, type: 3}
+  - id: base_core
+    prefab: {fileID: 3911564972718291566, guid: 25182bc58659ddb499bf861240b8d3a7, type: 3}
+  - id: enemy_raider
+    prefab: {fileID: 6266317549546538939, guid: 5767bc6a281fb964d9fe485f999a1dcf, type: 3}
+  - id: board_base
+    prefab: {fileID: 6857299213104711186, guid: 7990978961c61d94b9434e664700e524, type: 3}

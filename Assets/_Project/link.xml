@@ -1,0 +1,7 @@
+<!--
+  Game.Core data classes are created by Newtonsoft.Json through reflection.
+  Preserve the assembly so managed code stripping (IL2CPP release builds) keeps their constructors and setters.
+-->
+<linker>
+  <assembly fullname="Game.Core" preserve="all" />
+</linker>

@@ -4,8 +4,8 @@ using UnityEngine.SceneManagement;
 namespace Game.Presentation.Bootstrap
 {
     /// <summary>
-    /// Entry point of the game (Boot scene). For now it only moves on to the main menu;
-    /// from M1 it will also load and validate the JSON data before doing so.
+    /// Entry point of the game (Boot scene): loads and validates the data, then opens the main menu.
+    /// With invalid data it stays in Boot; the errors are in the console.
     /// </summary>
     public sealed class BootLoader : MonoBehaviour
     {
@@ -15,8 +15,16 @@ namespace Game.Presentation.Bootstrap
 
         private void Start()
         {
-            Debug.Log($"[Boot] Vanguard {Application.version} started, loading '{nextScene}'.");
-            SceneManager.LoadScene(nextScene);
+            Debug.Log($"[Boot] Vanguard {Application.version} started.");
+            var root = GameRoot.FindOrCreate();
+            if (!root.IsReady)
+            {
+                Debug.LogError("[Boot] Startup stopped: game data has errors (see [Data] messages above).");
+                return;
+            }
+
+            var target = DevCommandLine.TryGetValue(DevCommandLine.StartSceneArg, out var requested) ? requested : nextScene;
+            SceneManager.LoadScene(target);
         }
     }
 }

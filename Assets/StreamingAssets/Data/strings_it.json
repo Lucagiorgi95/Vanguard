@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "language": "it",
+  "strings": {
+    "menu.subtitle": "Prototipo - M1",
+    "menu.play": "Battaglia di prova",
+    "hud.baseHp": "Base: {0}/{1}",
+    "battle.defeat": "La base è caduta!",
+    "battle.restartHint": "Premi R per ricominciare",
+    "battle.dataError": "Errore nei dati di gioco: controlla la console.",
+    "enemy.raider.name": "Predone",
+    "chapter.ch1.name": "Capitolo 1 - La Marca di Confine",
+    "map.ch1_m1.name": "Guado dei Salici"
+  }
+}

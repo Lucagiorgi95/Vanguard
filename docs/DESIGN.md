@@ -70,23 +70,89 @@ Regole dell'architettura:
 | D8 | Newtonsoft.Json (`com.unity.nuget.newtonsoft-json`) per i dati in Core | `JsonUtility` non gestisce dizionari, tipi polimorfici e campi opzionali |
 | D9 | Asset URP e azioni di input spostati in `Assets/_Project/Settings/` con `AssetDatabase.MoveAsset` | Tutto il progetto sta sotto `_Project`; i GUID restano invariati |
 
-## 4. Proposte in attesa di conferma
+### Regole di gioco confermate (2026-12-16)
 
-Queste sono le proposte avanzate in fase di pianificazione. Verranno confermate o cambiate prima della milestone indicata.
+| # | Decisione | Motivo |
+|---|---|---|
+| D10 | **Niente oro in battaglia.** Torri, potenziamenti e tessere strada arrivano solo dalle carte del level-up | L'EXP e la scelta delle carte restano il centro del gioco; un'economia in meno da bilanciare |
+| D11 | **Un'unica strada che il giocatore modifica.** La Deviazione sostituisce un tratto con un'ansa più lunga; l'Incrocio a T crea un secondo ramo e i nemici si dividono a turno; il Ponte scavalca strade o ostacoli | Allungare il tragitto è una scelta leggibile, con un costo: meno celle libere per le torri |
+| D12 | **Fusione tramite carta:** la carta di una torre già in campo può alzarne una di +1 livello (max 5). Regola configurabile con `cardMergeMode` in `config.json` (da M3) | Le carte duplicate restano utili anche a partita avanzata |
+| D13 | **Piazzamento:** il gioco resta in pausa mentre piazzi; con il tasto destro la carta va in una riserva da 1 slot (configurabile) | Annullare non fa perdere la scelta |
 
-| Tema | Proposta | Alternativa | Entro |
-|---|---|---|---|
-| Economia in battaglia | Niente oro: torri e potenziamenti arrivano solo dalle carte del level-up | Oro dai nemici e costo per ogni torre | M2 |
-| Modello delle strade | Un'unica strada che il giocatore modifica: la Deviazione sostituisce un tratto con un'ansa, l'Incrocio a T divide i nemici a turno tra due rami, il Ponte scavalca strade o ostacoli | Rete libera in cui i nemici seguono sempre il percorso più breve | M4 |
-| Fusione tramite carta | `cardMergeMode` in `config.json`. Default: la carta alza di +1 livello una torre di quel tipo | La carta vale come una copia di livello 1 | M3 |
-| Annullare il piazzamento | Il gioco resta in pausa durante il piazzamento; con il tasto destro la carta va in una riserva (1 slot) | La carta va persa | M3 |
+### Decisioni tecniche di M1
 
-## 5. Milestone
+| # | Decisione | Motivo |
+|---|---|---|
+| D14 | `GameRoot` (DontDestroyOnLoad) contiene dati, stringhe, event bus e logger. Ogni scena lo crea se manca (`FindOrCreate`) | Ogni scena si può avviare da sola nell'Editor, senza stato statico |
+| D15 | Le azioni di input sono create in codice (`GameInputActions`) | Nessun asset `.inputactions` da modificare a mano; il cambio tasti (M7) salverà gli override in JSON |
+| D16 | Il validatore considera errori i campi JSON sconosciuti (`MissingMemberHandling.Error`) | Un refuso come `"sped"` verrebbe altrimenti ignorato in silenzio |
+| D17 | `link.xml` preserva `Game.Core` | Newtonsoft crea le classi dati via reflection: con IL2CPP lo stripping le eliminerebbe |
+
+## 4. Dati (`Assets/StreamingAssets/Data/`)
+
+Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un formato cambiato non viene letto male in silenzio. Le chiavi JSON sono in camelCase.
+
+| File | Contenuto | Stato |
+|---|---|---|
+| `config.json` | HP della base, modelli delle tessere, telecamera, spawner di test | M1 |
+| `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp` | M1 (1 nemico) |
+| `chapters.json` | Capitoli e mappe: dimensioni, spawn, base, strade, ostacoli | M1 (1 mappa) |
+| `strings_it.json` | Testi dell'interfaccia (`chiave → testo`, formato `string.Format`) | M1 |
+| `towers.json`, `cards.json`, `waves.json` | Elenchi vuoti, riempiti da M2–M3 | — |
+
+### Mappe
+
+- Coordinate di cella `[x, y]`: `x` cresce verso est (asse X del mondo), `y` verso nord (asse Z). Una cella misura 1 unità.
+- `roads` è un elenco di strade; ogni strada è una lista di punti uniti da tratti orizzontali o verticali.
+  - Esempio: `[[4,19],[4,10],[7,10],[7,0]]` è una strada a "S" di 22 passi.
+- Gli spawn devono stare sul bordo della mappa e su una strada. Gli ostacoli (`blocked`) non possono stare su una strada.
+- Il validatore controlla con A* che ogni spawn raggiunga la base.
+
+### Cosa controlla il validatore
+
+- File mancanti e JSON malformato, con riga e posizione dell'errore.
+- Campi obbligatori mancanti, campi sconosciuti e decimali in un campo intero.
+- ID vuoti o duplicati; gli ID delle mappe sono unici in tutti i capitoli.
+- Riferimenti rotti: `debug.testEnemyId` deve esistere e ogni `nameKey` deve essere in `strings_it.json`.
+- Valori fuori range.
+  - I limiti stanno in `ValidationLimits`: non sono valori di bilanciamento, servono solo a intercettare refusi come una velocità 500 al posto di 5.0.
+- Geometria delle mappe: confini, spawn sul bordo, tratti non diagonali, ostacoli fuori dalla strada, collegamento spawn→base.
+
+Il test `ShippedDataTests` valida i file veri a ogni esecuzione dei test: un errore nei contenuti fa fallire la suite.
+
+## 5. Regole implementate
+
+### Percorso e movimento (M1)
+
+- **Pathfinding:** A* su griglia a 4 direzioni, costo 1 per passo, euristica Manhattan (quindi trova sempre il percorso più breve).
+  - Le celle percorribili sono Strada, Spawn e Base.
+  - A parità di costo vince l'euristica più bassa, poi l'ordine di inserimento; i vicini si esplorano sempre in ordine N, E, S, O. Lo stesso input dà sempre lo stesso percorso.
+- **Rotta:** la sequenza dei centri delle celle; il nemico memorizza solo la distanza percorsa.
+  - `distanza += velocità × dt`, poi posizione e direzione si ricavano dalla rotta.
+  - All'arrivo (`distanza ≥ lunghezza della rotta`) il nemico infligge `baseDamage` alla base e viene rimosso.
+- **Base:** `config.base.maxHp` (20). I danni sono limitati a 0. A 0 HP la partita è persa: la simulazione si ferma ed esce l'evento `BaseDestroyed`.
+- **Spawner di test (solo M1):** un `debug.testEnemyId` ogni `debug.testSpawnIntervalSeconds` (2,5 s). In M2 lo sostituiscono le ondate di `waves.json`.
+
+Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 in circa 14,7 s. Senza torri la base cade dopo circa 65 s.
+
+### Telecamera
+
+- Rig con pitch 55° e yaw libero; la telecamera è figlia del rig, arretrata della distanza di zoom.
+- **Spostamento:** WASD o frecce, bordo dello schermo, trascinamento col tasto centrale.
+  - La velocità è proporzionale allo zoom, così lo spostamento sembra uguale a ogni distanza.
+- **Zoom:** rotella, un passo (`zoomStep`) per scatto, smorzamento esponenziale indipendente dal frame rate.
+- **Rotazione:** Q/E.
+- **Limiti:** il punto inquadrato resta entro la griglia più `boundsPadding`.
+- **Inquadratura iniziale:** centro della mappa, spostato di `initialFocusBackOffset` celle verso la telecamera, così la base resta visibile.
+- **Scorrimento a bordo schermo:** parte solo dopo il primo movimento del mouse nella finestra (prima la posizione vale (0,0) e farebbe scorrere la vista da sola). A schermo intero il cursore resta confinato nella finestra.
+- La telecamera usa il tempo non scalato, quindi funziona anche in pausa.
+
+## 6. Milestone
 
 | Milestone | Contenuto | Stato |
 |---|---|---|
 | M0 | Progetto, pacchetti, assembly, cartelle, scene, event bus, test, Git | ✅ |
-| M1 | Griglia, telecamera, percorso minimo, A*, nemico che arriva alla base, HP della base, DataLoader e validazione | — |
+| M1 | Griglia, telecamera, percorso minimo, A*, nemico che arriva alla base, HP della base, DataLoader e validazione | ✅ |
 | M2 | Torre, targeting, proiettili, danni, ondate da JSON, pooling | — |
 | M3 | EXP, level-up, scelta tra 3 carte, fusione | — |
 | M4 | Carte Percorso, ricalcolo del percorso, nemici aerei | — |

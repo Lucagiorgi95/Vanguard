@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "base": {
+    "maxHp": 20
+  },
+  "tiles": {
+    "ground": "tile_ground",
+    "road": "tile_road",
+    "blocked": "tile_blocked",
+    "spawn": "spawn_portal",
+    "base": "base_core",
+    "board": "board_base"
+  },
+  "camera": {
+    "panSpeed": 12.0,
+    "dragPanSensitivity": 0.0015,
+    "edgePanEnabled": true,
+    "edgePanMarginPx": 12.0,
+    "zoomMin": 8.0,
+    "zoomMax": 32.0,
+    "zoomStep": 2.0,
+    "zoomSmoothing": 12.0,
+    "initialZoom": 24.0,
+    "rotateSpeedDeg": 90.0,
+    "pitchDeg": 55.0,
+    "initialYawDeg": 0.0,
+    "initialFocusBackOffset": 2.0,
+    "boundsPadding": 2.0
+  },
+  "debug": {
+    "testEnemyId": "raider",
+    "testSpawnIntervalSeconds": 2.5
+  }
+}
