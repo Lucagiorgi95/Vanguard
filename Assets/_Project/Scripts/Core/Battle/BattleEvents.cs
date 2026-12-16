@@ -40,12 +40,25 @@ namespace Game.Core.Battle
     public struct EnemySpawned : IGameEvent
     {
         public int EnemyId;
+        public bool IsBoss;
+
+        /// <summary>True when it was summoned by another enemy or left behind by a split.</summary>
+        public bool IsSummoned;
+    }
+
+    /// <summary>An enemy healer restored HP to a nearby enemy.</summary>
+    public struct EnemyHealed : IGameEvent
+    {
+        public int EnemyId;
+        public float Amount;
+        public Vec2 Position;
     }
 
     public struct EnemyReachedBase : IGameEvent
     {
         public int EnemyId;
         public int Damage;
+        public bool IsBoss;
     }
 
     /// <summary>Damage landed on an enemy (after armour). Drives damage numbers and hit flashes.</summary>
@@ -75,6 +88,7 @@ namespace Game.Core.Battle
 
         /// <summary>Tower that landed the killing blow, or -1 (damage over time).</summary>
         public int SourceTowerId;
+        public bool IsBoss;
     }
 
     public enum EnemyRemovalReason

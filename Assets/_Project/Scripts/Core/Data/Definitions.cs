@@ -399,6 +399,57 @@ namespace Game.Core.Data
 
         /// <summary>Fraction of elemental damage ignored (magic shield).</summary>
         public float MagicResist { get; set; }
+
+        /// <summary>Bosses get a health bar in the HUD and shake the screen when they appear, die or hit the base.</summary>
+        public bool Boss { get; set; }
+
+        /// <summary>0..1: slow magnitude and stun duration are multiplied by (1 − controlResist).</summary>
+        public float ControlResist { get; set; }
+
+        /// <summary>Optional: enemies left behind when it dies.</summary>
+        public EnemySplitDefinition Split { get; set; }
+
+        /// <summary>Optional: enemies it calls while walking.</summary>
+        public EnemySummonDefinition Summon { get; set; }
+
+        /// <summary>Optional: heals the enemies around it.</summary>
+        public EnemyHealDefinition Heal { get; set; }
+    }
+
+    /// <summary>On death, <see cref="Count"/> enemies of type <see cref="Enemy"/> appear where it fell, on the same route.</summary>
+    public sealed class EnemySplitDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public string Enemy { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int Count { get; set; }
+    }
+
+    /// <summary>Every <see cref="Interval"/> seconds, <see cref="Count"/> enemies of type <see cref="Enemy"/> appear where it stands.</summary>
+    public sealed class EnemySummonDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public string Enemy { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int Count { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public float Interval { get; set; }
+    }
+
+    /// <summary>Every <see cref="Interval"/> seconds, live enemies within <see cref="Radius"/> (itself included) regain <see cref="Amount"/> HP.</summary>
+    public sealed class EnemyHealDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public float Radius { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public float Amount { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public float Interval { get; set; }
     }
 
     // ---------------------------------------------------------------- chapters.json
@@ -535,6 +586,15 @@ namespace Game.Core.Data
 
         /// <summary>Status effects applied to every enemy hit.</summary>
         public List<StatusEffectDefinition> Effects { get; set; } = new List<StatusEffectDefinition>();
+
+        /// <summary>Chain lightning: after the hit, jumps to this many more enemies (single-target towers only).</summary>
+        public int ChainTargets { get; set; }
+
+        /// <summary>Max distance of each jump, in cells.</summary>
+        public float ChainRange { get; set; }
+
+        /// <summary>Damage of each jump as a fraction of the previous one.</summary>
+        public float ChainFalloff { get; set; } = 1f;
     }
 
     public sealed class CardsFile : DataFile

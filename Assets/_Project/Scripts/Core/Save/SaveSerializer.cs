@@ -37,7 +37,7 @@ namespace Game.Core.Save
     /// <summary>The migrations of the shipped save format, oldest first. Version 1 is the first format.</summary>
     public static class SaveMigrations
     {
-        public static readonly IReadOnlyList<SaveMigration> All = Array.Empty<SaveMigration>();
+        public static IReadOnlyList<SaveMigration> All => Array.Empty<SaveMigration>();
     }
 
     /// <summary>

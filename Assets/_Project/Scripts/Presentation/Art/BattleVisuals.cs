@@ -100,5 +100,18 @@ namespace Game.Presentation.Art
         public Color healTextColor = new Color(0.4f, 1f, 0.5f);
         public Color boostTextColor = new Color(1f, 0.6f, 0.3f);
         public string boostText = "+";
+
+        [Header("Bosses")]
+        [Tooltip("Screen shake (strength in world units, duration in seconds) when a boss appears, dies or hits the base.")]
+        public Vector2 bossSpawnShake = new Vector2(0.25f, 0.6f);
+
+        public Vector2 bossDeathShake = new Vector2(0.4f, 0.8f);
+        public Vector2 bossBaseShake = new Vector2(0.6f, 1.0f);
+
+        [Header("Chain lightning and healing")]
+        public Material chainLine;
+        public float chainLineWidth = 0.07f;
+        public float chainLifetime = 0.18f;
+        public Color healNumberColor = new Color(0.5f, 1f, 0.6f);
     }
 }

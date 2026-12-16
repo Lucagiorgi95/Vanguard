@@ -41,6 +41,13 @@
       "speed": 1.3,
       "baseDamage": 1,
       "exp": 2
-    }
+    },
+    {"id": "warden", "nameKey": "enemy.warden.name", "model": "enemy_warden", "maxHp": 60, "speed": 1.1, "baseDamage": 2, "exp": 3, "armor": 0.6},
+    {"id": "mystic", "nameKey": "enemy.mystic.name", "model": "enemy_mystic", "maxHp": 40, "speed": 1.2, "baseDamage": 1, "exp": 3, "magicResist": 0.5, "heal": {"radius": 1.8, "amount": 6, "interval": 3}},
+    {"id": "slime", "nameKey": "enemy.slime.name", "model": "enemy_slime", "maxHp": 45, "speed": 1, "baseDamage": 1, "exp": 2, "split": {"enemy": "slimelet", "count": 3}},
+    {"id": "slimelet", "nameKey": "enemy.slimelet.name", "model": "enemy_slimelet", "maxHp": 12, "speed": 1.6, "baseDamage": 1, "exp": 0},
+    {"id": "stormwing", "nameKey": "enemy.stormwing.name", "model": "enemy_stormwing", "movement": "air", "maxHp": 70, "speed": 1, "baseDamage": 2, "exp": 4, "armor": 0.3},
+    {"id": "boss_colossus", "nameKey": "enemy.boss_colossus.name", "model": "boss_colossus", "maxHp": 1500, "speed": 0.55, "baseDamage": 10, "exp": 40, "armor": 0.5, "boss": true, "controlResist": 0.7},
+    {"id": "boss_broodqueen", "nameKey": "enemy.boss_broodqueen.name", "model": "boss_broodqueen", "movement": "air", "maxHp": 1100, "speed": 0.6, "baseDamage": 10, "exp": 40, "magicResist": 0.3, "boss": true, "controlResist": 0.6, "summon": {"enemy": "glider", "count": 2, "interval": 6}}
   ]
 }

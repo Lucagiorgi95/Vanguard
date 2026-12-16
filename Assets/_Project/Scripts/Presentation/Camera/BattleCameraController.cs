@@ -25,6 +25,9 @@ namespace Game.Presentation.CameraControl
         private Vector3 _focus;
         private float _yaw;
         private float _distance;
+        private float _shakeStrength;
+        private float _shakeTime;
+        private float _shakeDuration;
         private float _targetDistance;
 
         // The pointer reads (0,0) until the mouse first moves over the window, which would look like
@@ -65,6 +68,27 @@ namespace Game.Presentation.CameraControl
             }
         }
 
+        /// <summary>
+        /// Shakes the view for <paramref name="duration"/> seconds (bosses). The offset fades out linearly; a stronger
+        /// shake replaces a weaker one. Uses unscaled time, so it also plays during pause.
+        /// </summary>
+        public void Shake(float strength, float duration)
+        {
+            if (strength < _shakeStrength * RemainingShake())
+            {
+                return;
+            }
+
+            _shakeStrength = strength;
+            _shakeDuration = Mathf.Max(duration, Mathf.Epsilon);
+            _shakeTime = _shakeDuration;
+        }
+
+        private float RemainingShake()
+        {
+            return _shakeTime > 0f ? _shakeTime / _shakeDuration : 0f;
+        }
+
         private void LateUpdate()
         {
             if (_config == null || targetCamera == null)
@@ -77,6 +101,12 @@ namespace Game.Presentation.CameraControl
             UpdateZoom(deltaTime);
             UpdatePan(deltaTime);
             ApplyTransform();
+            if (_shakeTime > 0f)
+            {
+                _shakeTime -= deltaTime;
+                var offset = Random.insideUnitSphere * (_shakeStrength * RemainingShake());
+                targetCamera.transform.localPosition += offset;
+            }
         }
 
         private void UpdateRotation(float deltaTime)

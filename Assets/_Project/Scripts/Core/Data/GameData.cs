@@ -70,6 +70,40 @@ namespace Game.Core.Data
         /// <summary>First map of the first chapter (default for test battles).</summary>
         public MapDefinition FirstMap => Chapters.Count > 0 && Chapters[0].Maps.Count > 0 ? Chapters[0].Maps[0] : null;
 
+        /// <summary>The map after <paramref name="mapId"/> in the same chapter, or null (last map, or unknown id).</summary>
+        public MapDefinition NextMap(string mapId)
+        {
+            foreach (var chapter in Chapters)
+            {
+                for (var i = 0; i < chapter.Maps.Count - 1; i++)
+                {
+                    if (chapter.Maps[i].Id == mapId)
+                    {
+                        return chapter.Maps[i + 1];
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>The map before <paramref name="mapId"/> in the same chapter, or null (first map, or unknown id).</summary>
+        public MapDefinition PreviousMap(string mapId)
+        {
+            foreach (var chapter in Chapters)
+            {
+                for (var i = 1; i < chapter.Maps.Count; i++)
+                {
+                    if (chapter.Maps[i].Id == mapId)
+                    {
+                        return chapter.Maps[i - 1];
+                    }
+                }
+            }
+
+            return null;
+        }
+
         private static Dictionary<string, T> ToLookup<T>(IEnumerable<T> items, System.Func<T, string> getId)
         {
             var lookup = new Dictionary<string, T>();

@@ -75,3 +75,103 @@ MonoBehaviour:
     prefab: {fileID: 1867703164406041955, guid: 0bb4955f71eaaeb46894752539b7fef6, type: 3}
   - id: proj_sunbolt
     prefab: {fileID: 8612599652547571040, guid: a0764422b8af7bb40b7e38e8dfdfc1af, type: 3}
+  - id: tower_brazier_lv1
+    prefab: {fileID: 7038774013731894841, guid: 2cc75aa3f0f02f54c80944596e0311be, type: 3}
+  - id: tower_brazier_lv2
+    prefab: {fileID: 99501655669443260, guid: c7e7a38119d5a5e4793200a887e13b9f, type: 3}
+  - id: tower_brazier_lv3
+    prefab: {fileID: 4643224080819310818, guid: bcf96d4345bb1f548a213f3c8ec4c3bd, type: 3}
+  - id: tower_brazier_lv4
+    prefab: {fileID: 1529253464804179755, guid: 7e6ce125f65b251428f7f1cf1092b175, type: 3}
+  - id: tower_brazier_lv5
+    prefab: {fileID: 520457057829293632, guid: c02ede2f4ade6b941a8825e4752e1771, type: 3}
+  - id: tower_tesla_lv1
+    prefab: {fileID: 2761837031913088136, guid: ba47accf61caaac4084557b012c1832f, type: 3}
+  - id: tower_tesla_lv2
+    prefab: {fileID: 2775953489339167243, guid: 77d0b929c65e5494d86a77d60f83b3c8, type: 3}
+  - id: tower_tesla_lv3
+    prefab: {fileID: 7685038172515883246, guid: 255c9600aaa5cff4a97e1340e5f227ab, type: 3}
+  - id: tower_tesla_lv4
+    prefab: {fileID: 8129118905290637222, guid: 1512f4e756043c24bbcc9d8b7409c0c8, type: 3}
+  - id: tower_tesla_lv5
+    prefab: {fileID: 3975191799735775153, guid: d41cb81045dc8ba4b9c799752c2ba9fc, type: 3}
+  - id: tower_venom_lv1
+    prefab: {fileID: 7743338673073216307, guid: dda802b4bc642984994a86103242eb61, type: 3}
+  - id: tower_venom_lv2
+    prefab: {fileID: 7805367961046837718, guid: c90984af562a66440a61b46bd86dcfc5, type: 3}
+  - id: tower_venom_lv3
+    prefab: {fileID: 279814420761237896, guid: 81e17232394892a4db874cbd6af9f5a2, type: 3}
+  - id: tower_venom_lv4
+    prefab: {fileID: 8114230086522559899, guid: 6c2c261f136d33d45a6be3896921a4ac, type: 3}
+  - id: tower_venom_lv5
+    prefab: {fileID: 5407363684757679706, guid: e6f4ceadecc96564ca741d520cf6a5c8, type: 3}
+  - id: tower_mortar_lv1
+    prefab: {fileID: 8939781016517698308, guid: c687fe9ed25e766478b309a8d2573168, type: 3}
+  - id: tower_mortar_lv2
+    prefab: {fileID: 1511968205933499835, guid: 828188bacb60afb41a9a51eceae76a73, type: 3}
+  - id: tower_mortar_lv3
+    prefab: {fileID: 1384832242372608661, guid: 92d11f1fc56e9f9459dfce79e72cf711, type: 3}
+  - id: tower_mortar_lv4
+    prefab: {fileID: 4389702801893828349, guid: 927b09408adb9184c98a5bcb8e45d5b7, type: 3}
+  - id: tower_mortar_lv5
+    prefab: {fileID: 4567264205057405876, guid: 4d5853cfe13f8f44eb405232baae98f9, type: 3}
+  - id: tower_skyguard_lv1
+    prefab: {fileID: 6614377611333783257, guid: 6673e4d72c76de146a11a8b4d2176c4d, type: 3}
+  - id: tower_skyguard_lv2
+    prefab: {fileID: 1027177456466737640, guid: 1a13087f20f08bd4bae7bcf8289f4d84, type: 3}
+  - id: tower_skyguard_lv3
+    prefab: {fileID: 7924617108728868497, guid: 4e8e22692860cef4a93d581234dcdf49, type: 3}
+  - id: tower_skyguard_lv4
+    prefab: {fileID: 6236480871549342496, guid: a29dd42ae3c4fcc448765f914c09d94c, type: 3}
+  - id: tower_skyguard_lv5
+    prefab: {fileID: 4434389236310756895, guid: 2b2e95b2bdcdc7c40bbb245b4f5f6497, type: 3}
+  - id: tower_storm_spire_lv1
+    prefab: {fileID: 812360726886396944, guid: 284c7ef852299f7458753af0f26d3a3b, type: 3}
+  - id: tower_storm_spire_lv2
+    prefab: {fileID: 8315113921604971589, guid: 5ef512cecdb7ec345b0b20aa4acf6622, type: 3}
+  - id: tower_storm_spire_lv3
+    prefab: {fileID: 5994426495472841993, guid: cb82689c93877c145bc0450bb53e3006, type: 3}
+  - id: tower_storm_spire_lv4
+    prefab: {fileID: 4279421043606188999, guid: 03df4aad06f6f194abd256473be455f8, type: 3}
+  - id: tower_storm_spire_lv5
+    prefab: {fileID: 7157678867608552018, guid: 64a919e12540951499df820f0317dae3, type: 3}
+  - id: tower_cinder_lv1
+    prefab: {fileID: 6065003892742697566, guid: 65778fff34a3a4b40b04fa2fbdd443db, type: 3}
+  - id: tower_cinder_lv2
+    prefab: {fileID: 4159991602110412741, guid: 56915f50c7db2134689e1a54b4fc4040, type: 3}
+  - id: tower_cinder_lv3
+    prefab: {fileID: 4591637965052349872, guid: 33c16088a1d11004db7803067672e0fe, type: 3}
+  - id: tower_cinder_lv4
+    prefab: {fileID: 6454575836752861503, guid: 764192547b5b0094caec6a51f56122cc, type: 3}
+  - id: tower_cinder_lv5
+    prefab: {fileID: 507446279042880442, guid: 5baff8f91d38e284a906e42ab414dec7, type: 3}
+  - id: tower_frost_citadel
+    prefab: {fileID: 2211437399571981729, guid: 4906a70dbe3226a40af0bff91367fe4c, type: 3}
+  - id: enemy_warden
+    prefab: {fileID: 5658417064694568565, guid: fafa2e72d6e122943b9ec4d2ca78fac7, type: 3}
+  - id: enemy_mystic
+    prefab: {fileID: 8754578037980754444, guid: b9b89a11a4caee042941c8e893134685, type: 3}
+  - id: enemy_slime
+    prefab: {fileID: 8401227647100662894, guid: 2e5d6d98683f17046a225163a7d66a80, type: 3}
+  - id: enemy_slimelet
+    prefab: {fileID: 6500798188337187878, guid: ba24672a099bc964e8b9a4388d732733, type: 3}
+  - id: enemy_stormwing
+    prefab: {fileID: 1849573303299805690, guid: af76c68f6053ab6498edff2c5119cd3c, type: 3}
+  - id: boss_colossus
+    prefab: {fileID: 8638407793653836119, guid: cc6bd722b48ada841b3fefb0b11b1abd, type: 3}
+  - id: boss_broodqueen
+    prefab: {fileID: 8125642970405715763, guid: c3d80cdc9b1a26944a4e75828dc37da5, type: 3}
+  - id: proj_ember
+    prefab: {fileID: 1651261652992508967, guid: 05c2a040a63f7254f9ae5c254d3123b9, type: 3}
+  - id: proj_spark
+    prefab: {fileID: 8935584302461602918, guid: c89e0a29f89f4a0419d2f8dc46ccffc0, type: 3}
+  - id: proj_vial
+    prefab: {fileID: 543318186400595327, guid: 0302ee2575f942849aaf3299cdb84950, type: 3}
+  - id: proj_shell
+    prefab: {fileID: 2107520002357578982, guid: 74b63fb8b22e08241be63aca1caab5c8, type: 3}
+  - id: proj_bolt
+    prefab: {fileID: 1073490038941046700, guid: edceaad148d5e4e47864842739d068a5, type: 3}
+  - id: proj_lightning
+    prefab: {fileID: 9028084880079431731, guid: 00585d9efe425eb41bae2771950dcc30, type: 3}
+  - id: proj_frost_big
+    prefab: {fileID: 4724395790505053219, guid: 2958335422e950d4eab60a58f4c106bd, type: 3}

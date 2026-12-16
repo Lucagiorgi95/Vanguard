@@ -70,6 +70,13 @@ namespace Game.Core.Combat
         public bool InAir;
     }
 
+    /// <summary>A chain-lightning hit jumped between enemies: <see cref="Points"/> starts at the first target.</summary>
+    public struct ChainLightning : IGameEvent
+    {
+        public IReadOnlyList<Vec2> Points;
+        public bool InAir;
+    }
+
     public struct ProjectileRemoved : IGameEvent
     {
         public int ProjectileId;
@@ -208,13 +215,67 @@ namespace Game.Core.Combat
 
             foreach (var enemy in _hitBuffer)
             {
-                // Effects first, so an armour break also boosts the hit that applies it.
-                foreach (var effect in stats.Level.Effects)
+                Hit(enemy, projectile, projectile.Damage);
+            }
+
+            if (stats.Level.ChainTargets > 0 && stats.SplashRadius <= 0f && _hitBuffer.Count == 1)
+            {
+                Chain(projectile, _hitBuffer[0]);
+            }
+        }
+
+        private void Hit(Enemy enemy, Projectile projectile, float damage)
+        {
+            // Effects first, so an armour break also boosts the hit that applies it.
+            foreach (var effect in projectile.Stats.Level.Effects)
+            {
+                enemy.ApplyEffect(effect);
+            }
+
+            _enemies.ApplyDamage(enemy, damage, projectile.Stats.Level.DamageType, projectile.IsCritical, projectile.TowerId);
+        }
+
+        /// <summary>Jumps from the first target to the nearest enemy not hit yet, each jump weaker by chainFalloff.</summary>
+        private void Chain(Projectile projectile, Enemy first)
+        {
+            var level = projectile.Stats.Level;
+            var points = new List<Vec2> { first.Position };
+            var from = first.Position;
+            var damage = projectile.Damage;
+            for (var jump = 0; jump < level.ChainTargets; jump++)
+            {
+                Enemy next = null;
+                var best = float.MaxValue;
+                foreach (var enemy in _enemies.Active)
                 {
-                    enemy.Statuses.Apply(effect);
+                    if (!enemy.IsAlive || _hitBuffer.Contains(enemy) || !TargetSelector.CanTarget(projectile.Layer, enemy))
+                    {
+                        continue;
+                    }
+
+                    var distance = (enemy.Position - from).Length;
+                    if (distance <= level.ChainRange && distance < best)
+                    {
+                        best = distance;
+                        next = enemy;
+                    }
                 }
 
-                _enemies.ApplyDamage(enemy, projectile.Damage, stats.Level.DamageType, projectile.IsCritical, projectile.TowerId);
+                if (next == null)
+                {
+                    break;
+                }
+
+                damage *= level.ChainFalloff;
+                _hitBuffer.Add(next);
+                points.Add(next.Position);
+                from = next.Position;
+                Hit(next, projectile, damage);
+            }
+
+            if (points.Count > 1)
+            {
+                _bus.Publish(new ChainLightning { Points = points, InAir = projectile.TargetFlying });
             }
         }
     }

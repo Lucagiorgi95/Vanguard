@@ -47,7 +47,7 @@ namespace Game.EditorTools.Setup
         private const string HudName = "HUD";
 
         // Child added to generated HUDs; bump the name when the layout changes so old HUDs get rebuilt.
-        private const string HudLayoutMarker = "_Layout_M5b";
+        private const string HudLayoutMarker = "_Layout_M6";
         private const float HudMargin = 30f;
         private const float InfoLineHeight = 52f;
         private const float BaseHpFontSize = 40f;
@@ -111,6 +111,11 @@ namespace Game.EditorTools.Setup
         private const float ExpLabelOffsetY = 14f;
         private const float ReserveOffsetY = 60f;
         private static readonly Vector2 ExpBarSize = new Vector2(300f, 18f);
+        private static readonly Vector2 BossBarSize = new Vector2(640f, 22f);
+        private static readonly Vector2 BossNameSize = new Vector2(640f, 40f);
+        private static readonly Color BossBackColor = new Color(0.1f, 0.05f, 0.05f, 0.85f);
+        private static readonly Color BossFillColor = new Color(0.85f, 0.2f, 0.2f);
+        private const float BossBarOffsetY = -170f;
         private static readonly Vector2 ReserveButtonSize = new Vector2(380f, 56f);
         private static readonly Color ExpBackColor = new Color(0.08f, 0.09f, 0.12f, 0.85f);
         private static readonly Color ExpFillColor = new Color(0.45f, 0.8f, 1f);
@@ -151,6 +156,7 @@ namespace Game.EditorTools.Setup
 
             SetupMainMenu();
             DeckBuilderSetup.Run();
+            ChapterSelectSetup.Run();
             SetupBattle();
             Debug.Log("[Setup] Scenes completed.");
         }
@@ -331,6 +337,19 @@ namespace Game.EditorTools.Setup
             // Top centre: call wave; below it the pause banner.
             var topCenter = new Vector2(0.5f, 1f);
             var (callWave, callWaveLabel) = CreateButton(root, "CallWaveButton", topCenter, new Vector2(0f, -HudMargin), CallWaveSize, AccentColor);
+            // Top centre, below the call wave button: boss name and health bar (hidden until a boss shows up).
+            var bossBar = CreateImage(root, "BossBar", topCenter, new Vector2(0f, BossBarOffsetY), BossBarSize, BossBackColor);
+            bossBar.pivot = topCenter;
+            bossBar.anchoredPosition = new Vector2(0f, BossBarOffsetY);
+            var bossFill = CreateImage(bossBar.transform, "Fill", Vector2.zero, Vector2.zero, Vector2.zero, BossFillColor);
+            bossFill.anchorMin = Vector2.zero;
+            bossFill.anchorMax = Vector2.one;
+            bossFill.pivot = Vector2.zero;
+            bossFill.offsetMin = Vector2.zero;
+            bossFill.offsetMax = Vector2.zero;
+            var bossName = SetupUtility.CreateText(bossBar.transform, "BossName", string.Empty, WaveFontSize,
+                TextAlignmentOptions.Bottom, topCenter, new Vector2(0.5f, 0f), Vector2.zero, BossNameSize);
+            AddShadow(bossName);
             var paused = SetupUtility.CreateText(root, "PausedBanner", string.Empty, PausedFontSize,
                 TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, PausedOffsetY), BannerSize);
             AddShadow(paused);
@@ -379,9 +398,11 @@ namespace Game.EditorTools.Setup
                 TextAlignmentOptions.Top, center, center, new Vector2(0f, EndRewardsOffsetY), EndRewardsSize);
             AddShadow(title, endStars);
             var (menu, menuLabel) = CreateButton(panel.transform, "MenuButton", center, Vector2.zero, EndButtonSize, NeutralColor);
-            Recenter(menu, new Vector2(-(EndButtonSize.x + ButtonGap) * 0.5f, EndButtonsOffsetY));
+            Recenter(menu, new Vector2(-(EndButtonSize.x + ButtonGap), EndButtonsOffsetY));
             var (retry, retryLabel) = CreateButton(panel.transform, "RetryButton", center, Vector2.zero, EndButtonSize, AccentColor);
-            Recenter(retry, new Vector2((EndButtonSize.x + ButtonGap) * 0.5f, EndButtonsOffsetY));
+            Recenter(retry, new Vector2(0f, EndButtonsOffsetY));
+            var (nextMap, nextMapLabel) = CreateButton(panel.transform, "NextMapButton", center, Vector2.zero, EndButtonSize, AccentColor);
+            Recenter(nextMap, new Vector2(EndButtonSize.x + ButtonGap, EndButtonsOffsetY));
             panel.SetActive(false);
 
             var hud = canvasObject.AddComponent<BattleHud>();
@@ -406,6 +427,11 @@ namespace Game.EditorTools.Setup
             SetupUtility.SetReference(hud, "menuLabel", menuLabel);
             SetupUtility.SetReference(hud, "retryButton", retry);
             SetupUtility.SetReference(hud, "retryLabel", retryLabel);
+            SetupUtility.SetReference(hud, "nextMapButton", nextMap);
+            SetupUtility.SetReference(hud, "nextMapLabel", nextMapLabel);
+            SetupUtility.SetReference(hud, "bossBar", bossBar.gameObject);
+            SetupUtility.SetReference(hud, "bossName", bossName);
+            SetupUtility.SetReference(hud, "bossFill", bossFill);
             SetupUtility.SetReference(hud, "levelLabel", level);
             SetupUtility.SetReference(hud, "expLabel", exp);
             SetupUtility.SetReference(hud, "expFill", expFill);

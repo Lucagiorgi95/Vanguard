@@ -35,11 +35,10 @@ namespace Game.Presentation.Battle
         private const string DevAutoPlayArgument = "-devAutoPlay";
         private const string DevPathsArgument = "-devPaths";
         private const string DevSpeedArgument = "-devSpeed";
+        private const string DevMapArgument = "-devMap";
 
-        // Cells scanned around a candidate cell by the auto-player (roughly a tower's range).
-        private const int DevAutoPlayReach = 2;
-
-        private bool _devAutoPlay;
+        /// <summary>-devAutoPlay: the balance bot plays the battle (D45).</summary>
+        private Game.Core.Simulation.BattleBot _bot;
 
         [SerializeField]
         private ModelRegistry modelRegistry;
@@ -66,7 +65,7 @@ namespace Game.Presentation.Battle
         private GridView _gridView;
         private int _speedIndex;
         private bool _paused;
-        private IDisposable _endSubscription;
+        private IDisposable[] _subscriptions = Array.Empty<IDisposable>();
 
         public BattleSession Session => _session;
 
@@ -97,9 +96,22 @@ namespace Game.Presentation.Battle
             _placement?.BeginAbility(slot);
         }
 
+        /// <summary>Back to the chapter map list.</summary>
         public void ReturnToMenu()
         {
-            SceneManager.LoadScene(SceneNames.MainMenu);
+            SceneManager.LoadScene(SceneNames.ChapterSelect);
+        }
+
+        /// <summary>The map after this one in its chapter, or null on the last map.</summary>
+        public MapDefinition NextMap { get; private set; }
+
+        public void PlayNextMap()
+        {
+            if (NextMap != null)
+            {
+                _root.SelectedMapId = NextMap.Id;
+                Restart();
+            }
         }
 
         public void Restart()
@@ -146,7 +158,14 @@ namespace Game.Presentation.Battle
             var seed = ResolveSeed();
             var random = new SeededRandom(seed);
             _session = new BattleSession(_root.Data, map, _root.Events, random, ResolveDeck(), _root.Profile.Levels);
-            _endSubscription = _root.Events.Subscribe<BattleEnded>(e => GrantRewards(e.Outcome, map.Id, random));
+            NextMap = _root.Data.NextMap(map.Id);
+            _subscriptions = new[]
+            {
+                _root.Events.Subscribe<BattleEnded>(e => GrantRewards(e.Outcome, map.Id, random)),
+                _root.Events.Subscribe<EnemySpawned>(e => ShakeIfBoss(e.IsBoss, visuals.bossSpawnShake)),
+                _root.Events.Subscribe<EnemyKilled>(e => ShakeIfBoss(e.IsBoss, visuals.bossDeathShake)),
+                _root.Events.Subscribe<EnemyReachedBase>(e => ShakeIfBoss(e.IsBoss, visuals.bossBaseShake)),
+            };
             _input = new GameInputActions();
             _input.Enable();
 
@@ -199,10 +218,7 @@ namespace Game.Presentation.Battle
                 TogglePause();
             }
 
-            if (_devAutoPlay)
-            {
-                TickDevAutoPlay();
-            }
+            _bot?.Act();
 
             _placement.Tick();
 
@@ -227,7 +243,11 @@ namespace Game.Presentation.Battle
 
         private void OnDestroy()
         {
-            _endSubscription?.Dispose();
+            foreach (var subscription in _subscriptions)
+            {
+                subscription.Dispose();
+            }
+
             _placement?.Dispose();
             _gridView?.Dispose();
             _session?.Dispose();
@@ -251,6 +271,14 @@ namespace Game.Presentation.Battle
 
             Debug.LogWarning($"[Battle] Deck '{profile.ActiveDeck.Name}' cannot be played ({problems[0]}): using the starter deck.");
             return BattleSession.StarterDeck(_root.Data);
+        }
+
+        private void ShakeIfBoss(bool isBoss, Vector2 shake)
+        {
+            if (isBoss)
+            {
+                cameraController.Shake(shake.x, shake.y);
+            }
         }
 
         private void GrantRewards(BattleOutcome outcome, string mapId, IGameRandom random)
@@ -306,7 +334,10 @@ namespace Game.Presentation.Battle
                 }
             }
 
-            _devAutoPlay = DevCommandLine.TryGetValue(DevAutoPlayArgument, out _);
+            if (DevCommandLine.TryGetValue(DevAutoPlayArgument, out _))
+            {
+                _bot = new Game.Core.Simulation.BattleBot(_session);
+            }
             if (DevCommandLine.TryGetValue(DevSpeedArgument, out var speedText) && int.TryParse(speedText, out var speedIndex))
             {
                 _speedIndex = Mathf.Clamp(speedIndex, 0, _root.Data.Config.GameSpeed.Steps.Count - 1);
@@ -319,74 +350,6 @@ namespace Game.Presentation.Battle
             }
         }
 
-        /// <summary>
-        /// Dev helper for unattended runs: uses abilities as soon as they are ready (on the first enemy), takes the first card of every offer and plays Structure cards on
-        /// an existing tower of the same type if possible, else on the free cell with the most road around it;
-        /// Path cards go where they lengthen the road the most.
-        /// </summary>
-        private void TickDevAutoPlay()
-        {
-            var cards = _session.Cards;
-            var abilities = _session.Abilities;
-            for (var slot = 0; slot < abilities.Slots.Count; slot++)
-            {
-                if (abilities.CanUse(slot) && _session.Enemies.Active.Count > 0)
-                {
-                    _session.UseAbility(slot, _session.Enemies.Active[0].Position);
-                }
-            }
-
-            if (cards.HasOffer)
-            {
-                cards.Choose(0);
-            }
-
-            if (cards.PlacingCard == null)
-            {
-                return;
-            }
-
-            if (cards.PlacingCard.Type == Game.Core.Data.CardType.Path)
-            {
-                var bestPlan = BestPathPlan(cards.PlacingCard);
-                if (bestPlan == null || !cards.PlayPath(bestPlan))
-                {
-                    cards.StashPlacingCard();
-                }
-
-                return;
-            }
-
-            var grid = _session.Grid;
-            var best = new GridCoord(-1, -1);
-            var bestScore = -1;
-            for (var y = 0; y < grid.Height; y++)
-            {
-                for (var x = 0; x < grid.Width; x++)
-                {
-                    var cell = new GridCoord(x, y);
-                    var result = cards.CheckPlay(cell);
-                    if (result == Game.Core.Cards.CardPlayResult.Invalid)
-                    {
-                        continue;
-                    }
-
-                    var score = result == Game.Core.Cards.CardPlayResult.Upgraded ? int.MaxValue : RoadAround(cell);
-                    if (score > bestScore)
-                    {
-                        best = cell;
-                        bestScore = score;
-                    }
-                }
-            }
-
-            if (bestScore >= 0)
-            {
-                cards.Play(best);
-            }
-        }
-
-        /// <summary>The placement that lengthens the road the most (the first one on ties), or null.</summary>
         private Game.Core.Paths.PathPlan BestPathPlan(Game.Core.Data.CardDefinition card)
         {
             Game.Core.Paths.PathPlan best = null;
@@ -399,24 +362,6 @@ namespace Game.Presentation.Battle
             }
 
             return best;
-        }
-
-        private int RoadAround(GridCoord center)
-        {
-            var count = 0;
-            for (var dy = -DevAutoPlayReach; dy <= DevAutoPlayReach; dy++)
-            {
-                for (var dx = -DevAutoPlayReach; dx <= DevAutoPlayReach; dx++)
-                {
-                    var cell = new GridCoord(center.X + dx, center.Y + dy);
-                    if (_session.Grid.InBounds(cell) && _session.Grid.IsWalkable(cell))
-                    {
-                        count++;
-                    }
-                }
-            }
-
-            return count;
         }
 
         private static Transform CreateChild(string childName, Transform parent)
@@ -441,14 +386,18 @@ namespace Game.Presentation.Battle
             _root.Events.Publish(new GameSpeedChanged { Speed = Speed, Paused = _paused });
         }
 
+        /// <summary>-devMap, else the map field (scene override), else the map chosen in the chapter screen, else the first map.</summary>
         private MapDefinition ResolveMap(GameData data)
         {
-            if (string.IsNullOrEmpty(mapId))
+            var id = DevCommandLine.TryGetValue(DevMapArgument, out var devMap) ? devMap
+                : !string.IsNullOrEmpty(mapId) ? mapId
+                : _root.SelectedMapId;
+            if (string.IsNullOrEmpty(id))
             {
                 return data.FirstMap;
             }
 
-            return data.Maps.TryGetValue(mapId, out var map) ? map : null;
+            return data.Maps.TryGetValue(id, out var map) ? map : null;
         }
 
         private void ConfigureCamera(MapDefinition map)

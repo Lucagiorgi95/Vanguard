@@ -55,7 +55,7 @@ namespace Game.Core.Battle
             }
 
             Base = new BaseHealth(data.Config.Base.MaxHp, bus);
-            Enemies = new EnemyService(bus, Routes, Base, data.Config.Combat);
+            Enemies = new EnemyService(bus, Routes, Base, data.Config.Combat, data.Enemies);
             Upgrades = new UpgradeService(bus);
             Build = new BuildService(Grid, bus, data, Upgrades);
             Merge = new MergeService(Build, bus);

@@ -39,6 +39,8 @@ namespace Game.Presentation.Battle
         private readonly List<int> _dotFlushed = new List<int>();
         private readonly IDisposable[] _subscriptions;
         private readonly Vector3 _basePosition;
+        private readonly ObjectPool<LineRenderer> _chainPool;
+        private readonly List<(LineRenderer Line, float Age)> _chains = new List<(LineRenderer, float)>();
 
         public BattleEffectsPresenter(IEventBus bus, BattleVisuals visuals, Camera viewCamera, Transform root, Vector3 basePosition)
         {
@@ -62,6 +64,20 @@ namespace Game.Presentation.Battle
                 NumberPoolMax);
             _impactPool = CreateVfxPool(visuals.impactVfx);
             _deathPool = CreateVfxPool(visuals.deathVfx);
+            _chainPool = new ObjectPool<LineRenderer>(
+                CreateChainLine,
+                line => line.gameObject.SetActive(true),
+                line => line.gameObject.SetActive(false),
+                line =>
+                {
+                    if (line != null)
+                    {
+                        UnityEngine.Object.Destroy(line.gameObject);
+                    }
+                },
+                Application.isEditor,
+                VfxPoolCapacity,
+                VfxPoolMax);
             _subscriptions = new[]
             {
                 bus.Subscribe<EnemyDamaged>(OnEnemyDamaged),
@@ -70,6 +86,8 @@ namespace Game.Presentation.Battle
                 bus.Subscribe<ProjectileImpact>(OnProjectileImpact),
                 bus.Subscribe<TowerLevelChanged>(OnTowerLevelChanged),
                 bus.Subscribe<AbilityUsed>(OnAbilityUsed),
+                bus.Subscribe<ChainLightning>(OnChainLightning),
+                bus.Subscribe<EnemyHealed>(e => ShowText("+" + Mathf.RoundToInt(e.Amount), WorldMapping.ToWorld(e.Position) + Vector3.up * _visuals.damageNumberSpawnHeight, _visuals.healNumberColor, 1f)),
             };
         }
 
@@ -102,6 +120,21 @@ namespace Game.Presentation.Battle
                 number.Text.color = color;
             }
 
+            for (var i = _chains.Count - 1; i >= 0; i--)
+            {
+                var (line, age) = _chains[i];
+                age += deltaTime;
+                if (age >= _visuals.chainLifetime)
+                {
+                    _chainPool.Release(line);
+                    _chains.RemoveAt(i);
+                }
+                else
+                {
+                    _chains[i] = (line, age);
+                }
+            }
+
             for (var i = _playing.Count - 1; i >= 0; i--)
             {
                 var (system, pool) = _playing[i];
@@ -123,6 +156,7 @@ namespace Game.Presentation.Battle
             _numberPool.Clear();
             _impactPool?.Clear();
             _deathPool?.Clear();
+            _chainPool.Clear();
         }
 
         private static float EaseOut(float t)
@@ -190,6 +224,32 @@ namespace Game.Presentation.Battle
                     ShowText("+" + e.Healed, _basePosition + Vector3.up * _visuals.abilityTextHeight, _visuals.healTextColor, _visuals.abilityTextScale);
                     break;
             }
+        }
+
+        private void OnChainLightning(ChainLightning e)
+        {
+            var line = _chainPool.Get();
+            var height = e.InAir ? _visuals.flyerHeight : _visuals.projectileHeight;
+            line.positionCount = e.Points.Count;
+            for (var i = 0; i < e.Points.Count; i++)
+            {
+                line.SetPosition(i, WorldMapping.ToWorld(e.Points[i]) + Vector3.up * height);
+            }
+
+            _chains.Add((line, 0f));
+        }
+
+        private LineRenderer CreateChainLine()
+        {
+            var go = new GameObject("ChainLightning");
+            go.transform.SetParent(_root, false);
+            var line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.sharedMaterial = _visuals.chainLine;
+            line.widthMultiplier = _visuals.chainLineWidth;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            return line;
         }
 
         private void PlayOnEach(IReadOnlyList<Game.Core.Mathematics.Vec2> positions, float scale)

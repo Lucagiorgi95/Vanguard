@@ -9,27 +9,216 @@
       "speedGrowthPerWave": 0.02,
       "waves": [
         { "groups": [
-          { "enemy": "raider", "count": 6, "interval": 1.6 }
+          {"enemy": "raider", "count": 6, "interval": 1.6}
         ] },
         { "groups": [
-          { "enemy": "raider", "count": 8, "interval": 1.3 },
-          { "enemy": "runner", "count": 3, "interval": 0.8, "delay": 6 }
+          {"enemy": "raider", "count": 8, "interval": 1.3},
+          {"enemy": "runner", "count": 3, "interval": 0.8, "delay": 6}
         ] },
         { "groups": [
-          { "enemy": "raider", "count": 10, "interval": 1.1 },
-          { "enemy": "brute", "count": 2, "interval": 3.0, "delay": 5 },
-          { "enemy": "glider", "count": 2, "interval": 2.0, "delay": 8 }
+          {"enemy": "raider", "count": 10, "interval": 1.1},
+          {"enemy": "brute", "count": 2, "interval": 3, "delay": 5},
+          {"enemy": "glider", "count": 2, "interval": 2, "delay": 8}
         ] },
         { "groups": [
-          { "enemy": "runner", "count": 8, "interval": 0.6 },
-          { "enemy": "raider", "count": 8, "interval": 1.0, "delay": 3 },
-          { "enemy": "glider", "count": 4, "interval": 1.5, "delay": 5 }
+          {"enemy": "runner", "count": 8, "interval": 0.6},
+          {"enemy": "raider", "count": 8, "interval": 1, "delay": 3},
+          {"enemy": "glider", "count": 4, "interval": 1.5, "delay": 5}
         ] },
         { "groups": [
-          { "enemy": "brute", "count": 4, "interval": 2.5 },
-          { "enemy": "raider", "count": 12, "interval": 0.8, "delay": 2 },
-          { "enemy": "runner", "count": 6, "interval": 0.5, "delay": 10 },
-          { "enemy": "glider", "count": 5, "interval": 1.2, "delay": 6 }
+          {"enemy": "brute", "count": 4, "interval": 2.5},
+          {"enemy": "raider", "count": 12, "interval": 0.8, "delay": 2},
+          {"enemy": "runner", "count": 6, "interval": 0.5, "delay": 10},
+          {"enemy": "glider", "count": 5, "interval": 1.2, "delay": 6}
+        ] }
+      ]
+    },
+    {
+      "id": "ch1_m2",
+      "firstWaveDelay": 20,
+      "timeBetweenWaves": 12,
+      "hpGrowthPerWave": 0.1,
+      "speedGrowthPerWave": 0.02,
+      "waves": [
+        { "groups": [
+          {"enemy": "raider", "count": 8, "interval": 1.3}
+        ] },
+        { "groups": [
+          {"enemy": "raider", "count": 8, "interval": 1.2},
+          {"enemy": "runner", "count": 4, "interval": 0.7, "delay": 5}
+        ] },
+        { "groups": [
+          {"enemy": "warden", "count": 4, "interval": 2},
+          {"enemy": "raider", "count": 6, "interval": 1.1, "delay": 3}
+        ] },
+        { "groups": [
+          {"enemy": "slime", "count": 5, "interval": 2},
+          {"enemy": "runner", "count": 6, "interval": 0.6, "delay": 6}
+        ] },
+        { "groups": [
+          {"enemy": "glider", "count": 5, "interval": 1.5},
+          {"enemy": "warden", "count": 5, "interval": 1.8, "delay": 2},
+          {"enemy": "raider", "count": 8, "interval": 1, "delay": 4}
+        ] },
+        { "groups": [
+          {"enemy": "brute", "count": 4, "interval": 2.5},
+          {"enemy": "slime", "count": 6, "interval": 1.6, "delay": 3},
+          {"enemy": "glider", "count": 4, "interval": 1.2, "delay": 8}
+        ] },
+        { "groups": [
+          {"enemy": "warden", "count": 8, "interval": 1.4},
+          {"enemy": "brute", "count": 4, "interval": 2.2, "delay": 4},
+          {"enemy": "runner", "count": 10, "interval": 0.5, "delay": 10},
+          {"enemy": "slime", "count": 6, "interval": 1.5, "delay": 14}
+        ] }
+      ]
+    },
+    {
+      "id": "ch1_m3",
+      "firstWaveDelay": 20,
+      "timeBetweenWaves": 13,
+      "hpGrowthPerWave": 0.09,
+      "speedGrowthPerWave": 0.02,
+      "waves": [
+        { "groups": [
+          {"enemy": "raider", "count": 6, "interval": 1.3, "spawn": "northwest"},
+          {"enemy": "raider", "count": 6, "interval": 1.3, "delay": 1, "spawn": "northeast"}
+        ] },
+        { "groups": [
+          {"enemy": "runner", "count": 6, "interval": 0.7, "spawn": "northwest"},
+          {"enemy": "warden", "count": 4, "interval": 1.8, "spawn": "northeast"}
+        ] },
+        { "groups": [
+          {"enemy": "slime", "count": 5, "interval": 2, "spawn": "northwest"},
+          {"enemy": "slime", "count": 5, "interval": 2, "delay": 3, "spawn": "northeast"},
+          {"enemy": "glider", "count": 4, "interval": 1.5, "delay": 6, "spawn": "northwest"}
+        ] },
+        { "groups": [
+          {"enemy": "mystic", "count": 3, "interval": 3, "spawn": "northwest"},
+          {"enemy": "raider", "count": 10, "interval": 0.9, "delay": 1, "spawn": "northwest"},
+          {"enemy": "warden", "count": 6, "interval": 1.6, "spawn": "northeast"}
+        ] },
+        { "groups": [
+          {"enemy": "brute", "count": 4, "interval": 2.5, "spawn": "northeast"},
+          {"enemy": "runner", "count": 8, "interval": 0.6, "delay": 4, "spawn": "northwest"},
+          {"enemy": "glider", "count": 6, "interval": 1.2, "delay": 6, "spawn": "northeast"}
+        ] },
+        { "groups": [
+          {"enemy": "mystic", "count": 4, "interval": 2.5, "spawn": "northeast"},
+          {"enemy": "warden", "count": 8, "interval": 1.4, "delay": 1, "spawn": "northeast"},
+          {"enemy": "slime", "count": 6, "interval": 1.5, "spawn": "northwest"}
+        ] },
+        { "groups": [
+          {"enemy": "brute", "count": 6, "interval": 2, "spawn": "northwest"},
+          {"enemy": "brute", "count": 6, "interval": 2, "delay": 1, "spawn": "northeast"},
+          {"enemy": "stormwing", "count": 3, "interval": 3, "delay": 6, "spawn": "northwest"}
+        ] },
+        { "groups": [
+          {"enemy": "boss_colossus", "count": 1, "interval": 1, "spawn": "northwest"},
+          {"enemy": "warden", "count": 6, "interval": 1.5, "delay": 4, "spawn": "northeast"},
+          {"enemy": "mystic", "count": 3, "interval": 3, "delay": 8, "spawn": "northeast"},
+          {"enemy": "raider", "count": 12, "interval": 0.8, "delay": 10, "spawn": "northwest"}
+        ] }
+      ]
+    },
+    {
+      "id": "ch1_m4",
+      "firstWaveDelay": 20,
+      "timeBetweenWaves": 13,
+      "hpGrowthPerWave": 0.1,
+      "speedGrowthPerWave": 0.02,
+      "waves": [
+        { "groups": [
+          {"enemy": "raider", "count": 10, "interval": 1}
+        ] },
+        { "groups": [
+          {"enemy": "glider", "count": 6, "interval": 1.2},
+          {"enemy": "runner", "count": 6, "interval": 0.7, "delay": 4}
+        ] },
+        { "groups": [
+          {"enemy": "mystic", "count": 3, "interval": 3},
+          {"enemy": "warden", "count": 6, "interval": 1.5, "delay": 1}
+        ] },
+        { "groups": [
+          {"enemy": "stormwing", "count": 3, "interval": 3},
+          {"enemy": "glider", "count": 6, "interval": 1, "delay": 2}
+        ] },
+        { "groups": [
+          {"enemy": "slime", "count": 8, "interval": 1.4},
+          {"enemy": "mystic", "count": 3, "interval": 3, "delay": 2}
+        ] },
+        { "groups": [
+          {"enemy": "brute", "count": 6, "interval": 2},
+          {"enemy": "stormwing", "count": 4, "interval": 2.5, "delay": 4}
+        ] },
+        { "groups": [
+          {"enemy": "warden", "count": 8, "interval": 1.3},
+          {"enemy": "mystic", "count": 4, "interval": 2.5, "delay": 2},
+          {"enemy": "glider", "count": 8, "interval": 0.9, "delay": 8}
+        ] },
+        { "groups": [
+          {"enemy": "stormwing", "count": 8, "interval": 1.8},
+          {"enemy": "runner", "count": 12, "interval": 0.5, "delay": 5}
+        ] },
+        { "groups": [
+          {"enemy": "brute", "count": 8, "interval": 1.8},
+          {"enemy": "slime", "count": 8, "interval": 1.4, "delay": 4},
+          {"enemy": "stormwing", "count": 6, "interval": 2, "delay": 6},
+          {"enemy": "mystic", "count": 5, "interval": 2, "delay": 8}
+        ] }
+      ]
+    },
+    {
+      "id": "ch1_m5",
+      "firstWaveDelay": 22,
+      "timeBetweenWaves": 15,
+      "hpGrowthPerWave": 0.05,
+      "speedGrowthPerWave": 0.02,
+      "waves": [
+        { "groups": [
+          {"enemy": "raider", "count": 8, "interval": 1.2, "spawn": "west"},
+          {"enemy": "raider", "count": 8, "interval": 1.2, "spawn": "east"}
+        ] },
+        { "groups": [
+          {"enemy": "warden", "count": 5, "interval": 1.8, "spawn": "west"},
+          {"enemy": "slime", "count": 5, "interval": 1.8, "spawn": "east"}
+        ] },
+        { "groups": [
+          {"enemy": "glider", "count": 5, "interval": 1.3, "spawn": "west"},
+          {"enemy": "runner", "count": 8, "interval": 0.6, "spawn": "east"}
+        ] },
+        { "groups": [
+          {"enemy": "mystic", "count": 4, "interval": 2.5, "spawn": "west"},
+          {"enemy": "brute", "count": 4, "interval": 2.4, "delay": 2, "spawn": "east"}
+        ] },
+        { "groups": [
+          {"enemy": "stormwing", "count": 5, "interval": 2.4, "spawn": "west"},
+          {"enemy": "warden", "count": 8, "interval": 1.3, "spawn": "east"}
+        ] },
+        { "groups": [
+          {"enemy": "boss_colossus", "count": 1, "interval": 1, "spawn": "east"},
+          {"enemy": "slime", "count": 5, "interval": 1.6, "delay": 8, "spawn": "west"}
+        ] },
+        { "groups": [
+          {"enemy": "brute", "count": 6, "interval": 2, "spawn": "west"},
+          {"enemy": "mystic", "count": 4, "interval": 2.5, "delay": 2, "spawn": "west"},
+          {"enemy": "runner", "count": 14, "interval": 0.5, "delay": 4, "spawn": "east"}
+        ] },
+        { "groups": [
+          {"enemy": "stormwing", "count": 5, "interval": 2, "spawn": "east"},
+          {"enemy": "warden", "count": 7, "interval": 1.4, "spawn": "west"}
+        ] },
+        { "groups": [
+          {"enemy": "slime", "count": 9, "interval": 1.2, "spawn": "west"},
+          {"enemy": "brute", "count": 6, "interval": 1.8, "spawn": "east"},
+          {"enemy": "mystic", "count": 6, "interval": 2, "delay": 4, "spawn": "east"},
+          {"enemy": "glider", "count": 12, "interval": 0.7, "delay": 8, "spawn": "west"}
+        ] },
+        { "groups": [
+          {"enemy": "boss_broodqueen", "count": 1, "interval": 1, "spawn": "west"},
+          {"enemy": "warden", "count": 10, "interval": 1.2, "delay": 3, "spawn": "east"},
+          {"enemy": "stormwing", "count": 6, "interval": 2, "delay": 10, "spawn": "west"},
+          {"enemy": "brute", "count": 4, "interval": 2.5, "delay": 14, "spawn": "east"}
         ] }
       ]
     }

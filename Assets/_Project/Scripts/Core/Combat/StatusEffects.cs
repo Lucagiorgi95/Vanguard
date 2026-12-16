@@ -99,6 +99,27 @@ namespace Game.Core.Combat
         }
 
         /// <summary>
+        /// Applies an effect to an enemy with crowd-control resistance <paramref name="controlResist"/> (0..1):
+        /// slows are weaker and stuns shorter by that fraction. Damage over time and armour break are unchanged.
+        /// </summary>
+        public void Apply(StatusEffectDefinition effect, float controlResist)
+        {
+            var keep = 1f - Math.Max(0f, Math.Min(1f, controlResist));
+            switch (effect.Type)
+            {
+                case StatusEffectType.Slow:
+                    Apply(effect.Type, effect.Magnitude * keep, effect.Duration);
+                    break;
+                case StatusEffectType.Stun:
+                    Apply(effect.Type, effect.Magnitude, effect.Duration * keep);
+                    break;
+                default:
+                    Apply(effect);
+                    break;
+            }
+        }
+
+        /// <summary>
         /// Advances durations and returns the damage over time of this step: poison deals Poison damage,
         /// burn deals Fire damage, each only for the part of <paramref name="deltaTime"/> it was still active.
         /// </summary>

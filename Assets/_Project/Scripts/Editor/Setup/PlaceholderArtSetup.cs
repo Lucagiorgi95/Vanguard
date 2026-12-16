@@ -12,7 +12,7 @@ namespace Game.EditorTools.Setup
     /// but never replaces a registry entry that already points to a prefab (e.g. a Kenney model).
     /// Conventions: 1 unit = 1 cell, pivot on the ground at the cell centre, front facing +Z.
     /// </summary>
-    public static class PlaceholderArtSetup
+    public static partial class PlaceholderArtSetup
     {
         public const string RegistryPath = "Assets/_Project/Settings/ModelRegistry.asset";
 
@@ -278,7 +278,8 @@ namespace Game.EditorTools.Setup
 
             var materials = CreateMaterials();
             var registry = LoadOrCreateRegistry();
-            var models = CreateModels();
+            var models = new List<ModelSpec>(CreateModels());
+            models.AddRange(CreateContentModels());
             var added = 0;
             foreach (var spec in models)
             {
@@ -291,7 +292,7 @@ namespace Game.EditorTools.Setup
 
             EditorUtility.SetDirty(registry);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Setup] Placeholder art: {models.Length} prefabs generated, {added} registry entries added.");
+            Debug.Log($"[Setup] Placeholder art: {models.Count} prefabs generated, {added} registry entries added.");
         }
 
         private static Dictionary<string, Material> CreateMaterials()
@@ -303,7 +304,9 @@ namespace Game.EditorTools.Setup
             }
 
             var materials = new Dictionary<string, Material>();
-            foreach (var pair in CreatePalette())
+            var palette = CreatePalette();
+            AddContentColors(palette);
+            foreach (var pair in palette)
             {
                 var path = $"{MaterialsFolder}/M_{pair.Key}.mat";
                 var material = AssetDatabase.LoadAssetAtPath<Material>(path);

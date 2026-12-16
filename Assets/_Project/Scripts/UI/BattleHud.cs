@@ -47,6 +47,7 @@ namespace Game.UI
         private const string StarsKey = "battle.stars";
         private const string MenuKey = "battle.menu";
         private const string RetryKey = "battle.retry";
+        private const string NextMapKey = "battle.nextMap";
 
         [SerializeField]
         private BattleBootstrap battle;
@@ -127,8 +128,26 @@ namespace Game.UI
         [SerializeField]
         private TMP_Text retryLabel;
 
+        [SerializeField]
+        private Button nextMapButton;
+
+        [SerializeField]
+        private TMP_Text nextMapLabel;
+
+        [SerializeField]
+        [Tooltip("Boss health bar, shown while a boss is alive.")]
+        private GameObject bossBar;
+
+        [SerializeField]
+        private TMP_Text bossName;
+
+        [SerializeField]
+        [Tooltip("Fill of the boss bar: its right anchor follows the boss health.")]
+        private RectTransform bossFill;
+
         private GameRoot _root;
         private IDisposable[] _subscriptions;
+        private Enemy _shownBoss;
         private int _shownWave = -1;
         private int _shownCountdown = -1;
         private int _shownBonus = -1;
@@ -159,6 +178,8 @@ namespace Game.UI
             AddListener(reserveButton, OnReserveClicked);
             AddListener(menuButton, OnMenuClicked);
             AddListener(retryButton, OnRetryClicked);
+            AddListener(nextMapButton, OnNextMapClicked);
+            SetActive(bossBar, false);
         }
 
         private void OnDisable()
@@ -179,6 +200,7 @@ namespace Game.UI
             RemoveListener(reserveButton, OnReserveClicked);
             RemoveListener(menuButton, OnMenuClicked);
             RemoveListener(retryButton, OnRetryClicked);
+            RemoveListener(nextMapButton, OnNextMapClicked);
         }
 
         private void Update()
@@ -197,6 +219,7 @@ namespace Game.UI
             }
 
             UpdateCountdown(waves);
+            UpdateBossBar(session);
 
             var canCall = waves.CanCallEarly && !session.IsOver;
             if (callWaveButton != null && callWaveButton.gameObject.activeSelf != canCall)
@@ -208,6 +231,48 @@ namespace Game.UI
             {
                 _shownBonus = waves.EarlyCallBonus;
                 callWaveLabel.text = _root.Strings.Format(CallWaveKey, _shownBonus);
+            }
+        }
+
+        /// <summary>Shows the first live boss (name and health), hides the bar when there is none.</summary>
+        private void UpdateBossBar(BattleSession session)
+        {
+            if (bossBar == null)
+            {
+                return;
+            }
+
+            Enemy boss = null;
+            foreach (var enemy in session.Enemies.Active)
+            {
+                if (enemy.IsAlive && enemy.IsBoss && !session.IsOver)
+                {
+                    boss = enemy;
+                    break;
+                }
+            }
+
+            if (bossBar.activeSelf != (boss != null))
+            {
+                bossBar.SetActive(boss != null);
+            }
+
+            if (boss == null)
+            {
+                _shownBoss = null;
+                return;
+            }
+
+            if (boss != _shownBoss && bossName != null)
+            {
+                _shownBoss = boss;
+                bossName.text = _root.Strings.Get(boss.Definition.NameKey);
+            }
+
+            if (bossFill != null)
+            {
+                var fraction = boss.MaxHp > 0f ? Mathf.Clamp01(boss.Hp / boss.MaxHp) : 0f;
+                bossFill.anchorMax = new Vector2(fraction, bossFill.anchorMax.y);
             }
         }
 
@@ -272,6 +337,14 @@ namespace Game.UI
             if (battle != null)
             {
                 battle.ReturnToMenu();
+            }
+        }
+
+        private void OnNextMapClicked()
+        {
+            if (battle != null)
+            {
+                battle.PlayNextMap();
             }
         }
 
@@ -371,6 +444,10 @@ namespace Game.UI
             SetText(endHint, RestartHintKey);
             SetText(menuLabel, MenuKey);
             SetText(retryLabel, RetryKey);
+            SetText(nextMapLabel, NextMapKey);
+            var hasNext = e.Outcome == BattleOutcome.Victory && battle != null && battle.NextMap != null;
+            SetActive(nextMapButton != null ? nextMapButton.gameObject : null, hasNext);
+            SetActive(bossBar, false);
             SetActive(callWaveButton != null ? callWaveButton.gameObject : null, false);
         }
 

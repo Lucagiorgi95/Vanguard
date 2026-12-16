@@ -31,6 +31,11 @@ namespace Game.Core.Data
         public const float MaxProjectileSpeed = 100f;
         public const float MaxSplashRadius = 10f;
         public const float MaxCritMultiplier = 10f;
+        public const int MaxChainTargets = 10;
+        public const int MaxChildEnemies = 20;
+        public const float MinSummonInterval = 1f;
+        public const float MinHealInterval = 0.5f;
+        public const float MaxEnemyAuraRadius = 10f;
         public const float MaxSlow = 0.9f;
         public const float MaxEffectDuration = 60f;
         public const float MaxDamagePerSecond = 100_000f;
@@ -440,6 +445,7 @@ namespace Game.Core.Data
                     CheckRange(level.CritChance, 0f, 1f, $"{levelLabel}.critChance", file, report);
                     CheckRange(level.CritMultiplier, 1f, ValidationLimits.MaxCritMultiplier, $"{levelLabel}.critMultiplier", file, report);
                     ValidateEffects(level.Effects, levelLabel, file, report);
+                    ValidateChain(level, levelLabel, file, report);
                 }
             }
         }
@@ -523,6 +529,84 @@ namespace Game.Core.Data
             }
         }
 
+        private static void ValidateChain(TowerLevelDefinition level, string label, string file, ValidationReport report)
+        {
+            CheckRange(level.ChainTargets, 0, ValidationLimits.MaxChainTargets, $"{label}.chainTargets", file, report);
+            if (level.ChainTargets <= 0)
+            {
+                return;
+            }
+
+            CheckRange(level.ChainRange, float.Epsilon, ValidationLimits.MaxTowerRange, $"{label}.chainRange", file, report);
+            CheckRange(level.ChainFalloff, float.Epsilon, 1f, $"{label}.chainFalloff", file, report);
+            if (level.SplashRadius > 0f)
+            {
+                report.AddError(file, $"{label}: chain lightning needs a single-target shot (splashRadius 0).");
+            }
+        }
+
+        /// <summary>Split, summon and heal blocks; children must exist and must not lead back to the parent (endless splits).</summary>
+        private static void ValidateEnemyAbilities(EnemyDefinition enemy, string label, GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Enemies;
+            if (enemy.Split != null)
+            {
+                CheckChild(enemy, enemy.Split.Enemy, $"{label}.split", data, report);
+                CheckRange(enemy.Split.Count, 1, ValidationLimits.MaxChildEnemies, $"{label}.split.count", file, report);
+            }
+
+            if (enemy.Summon != null)
+            {
+                CheckChild(enemy, enemy.Summon.Enemy, $"{label}.summon", data, report);
+                CheckRange(enemy.Summon.Count, 1, ValidationLimits.MaxChildEnemies, $"{label}.summon.count", file, report);
+                CheckRange(enemy.Summon.Interval, ValidationLimits.MinSummonInterval, ValidationLimits.MaxSpawnIntervalSeconds, $"{label}.summon.interval", file, report);
+            }
+
+            if (enemy.Heal != null)
+            {
+                CheckRange(enemy.Heal.Radius, float.Epsilon, ValidationLimits.MaxEnemyAuraRadius, $"{label}.heal.radius", file, report);
+                CheckRange(enemy.Heal.Amount, float.Epsilon, ValidationLimits.MaxEnemyHp, $"{label}.heal.amount", file, report);
+                CheckRange(enemy.Heal.Interval, ValidationLimits.MinHealInterval, ValidationLimits.MaxSpawnIntervalSeconds, $"{label}.heal.interval", file, report);
+            }
+        }
+
+        private static void CheckChild(EnemyDefinition parent, string childId, string label, GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Enemies;
+            if (childId == null || !data.Enemies.TryGetValue(childId, out var child))
+            {
+                report.AddError(file, $"{label}: enemy '{childId}' not found.");
+                return;
+            }
+
+            // Follow the children's own children: reaching the parent again would never end.
+            var seen = new HashSet<string>();
+            var queue = new Queue<EnemyDefinition>();
+            queue.Enqueue(child);
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                if (current.Id == parent.Id)
+                {
+                    report.AddError(file, $"{label}: enemy '{childId}' leads back to '{parent.Id}' (endless split or summon).");
+                    return;
+                }
+
+                if (!seen.Add(current.Id))
+                {
+                    continue;
+                }
+
+                foreach (var next in new[] { current.Split?.Enemy, current.Summon?.Enemy })
+                {
+                    if (next != null && data.Enemies.TryGetValue(next, out var nextDefinition))
+                    {
+                        queue.Enqueue(nextDefinition);
+                    }
+                }
+            }
+        }
+
         private static void ValidateEnemies(GameData data, ValidationReport report)
         {
             const string file = DataFiles.Enemies;
@@ -544,6 +628,8 @@ namespace Game.Core.Data
                 CheckRange(enemy.Exp, 0, ValidationLimits.MaxEnemyExp, $"{label}.exp", file, report);
                 CheckRange(enemy.Armor, 0f, ValidationLimits.MaxDamageReduction, $"{label}.armor", file, report);
                 CheckRange(enemy.MagicResist, 0f, ValidationLimits.MaxDamageReduction, $"{label}.magicResist", file, report);
+                CheckRange(enemy.ControlResist, 0f, 1f, $"{label}.controlResist", file, report);
+                ValidateEnemyAbilities(enemy, label, data, report);
             }
         }
 

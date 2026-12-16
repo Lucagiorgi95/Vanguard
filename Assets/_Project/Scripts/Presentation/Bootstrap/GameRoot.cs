@@ -34,6 +34,9 @@ namespace Game.Presentation.Bootstrap
         /// <summary>Coins, card levels, decks, stars. Null when the data is invalid. Call <see cref="SaveProfile"/> after a change.</summary>
         public PlayerProfile Profile { get; private set; }
 
+        /// <summary>Map chosen in the chapter screen for the next battle (null: the first map).</summary>
+        public string SelectedMapId { get; set; }
+
         /// <summary>True when the data loaded without errors and the game can run.</summary>
         public bool IsReady => Data != null && Report != null && !Report.HasErrors;
 

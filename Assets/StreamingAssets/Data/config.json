@@ -54,8 +54,8 @@
     "megaWeight": 15
   },
   "starterDeck": [
-    "card_cannon", "card_archers", "card_frost",
-    "card_black_powder", "card_lookout_lenses", "card_drill", "card_frostbite",
+    "card_cannon", "card_archers", "card_frost", "card_brazier", "card_tesla", "card_venom", "card_mortar", "card_skyguard",
+    "card_black_powder", "card_lookout_lenses", "card_boiling_oil", "card_capacitor",
     "card_detour", "card_junction", "card_bridge",
     "ability_meteor", "ability_frost_nova",
     "card_sun_beacon"

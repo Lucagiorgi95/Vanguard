@@ -130,7 +130,21 @@ Regole dell'architettura:
 | D38 | Scrittura atomica (file temporaneo + `File.Replace`) e `-savePath` per le prove automatiche | Un crash a metà scrittura non rovina il salvataggio; i test non toccano il salvataggio vero |
 | D39 | Al caricamento il profilo viene ripulito (carte sconosciute tolte, livelli limitati, almeno 1 mazzo) | Un salvataggio modificato a mano o di un'altra versione dei contenuti non blocca il gioco |
 | D40 | Se il mazzo attivo non è giocabile, la battaglia usa `starterDeck` con un avviso | Il gioco non si blocca mai per un mazzo sbagliato |
-| D41 | Il menu "Gioca" apre la prima mappa finché la selezione dei capitoli non arriva (M6) | Le stelle per mappa sono già salvate |
+| D41 | Il menu "Gioca" apre la prima mappa finché la selezione dei capitoli non arriva (M6) | Le stelle per mappa sono già salvate. Superata da D48 |
+
+### Decisioni tecniche di M6
+
+| # | Decisione | Motivo |
+|---|---|---|
+| D42 | Le abilità dei nemici sono blocchi facoltativi in `enemies.json`: `split` (alla morte), `summon` (ogni `interval` s), `heal` (aura). I figli nascono sul percorso del genitore, poco dietro di lui | Nessun codice per nemico: un nuovo nemico speciale è solo dati |
+| D43 | I nemici creati durante un aggiornamento entrano in una coda e vengono aggiunti a fine passo | La lista dei nemici attivi non cambia mentre la si scorre |
+| D44 | `boss: true` è solo un'etichetta per la presentazione (barra, scossa della telecamera); la resistenza ai controlli è un campo a parte (`controlResist`) | I boss restano nemici normali per le regole; la resistenza si può dare anche a nemici non boss |
+| D45 | Un bot deterministico in `Game.Core.Simulation` gioca le battaglie per il bilanciamento e per `-devAutoPlay` | Lo stesso codice misura la difficoltà in batch e si guarda giocare nel player |
+| D46 | Il fulmine a catena è una proprietà del livello di torre (`chainTargets`, `chainRange`, `chainFalloff`); è incompatibile con `splashRadius` | Due forme di danno ad area insieme sarebbero difficili da leggere e da bilanciare |
+| D47 | I modelli delle torri nuove nascono da un basamento comune che cambia per livello (altezza, anello, borchie, stendardo, fascia d'oro) più una cima propria che cresce | 35 modelli con livelli riconoscibili senza disegnarli uno per uno; con il kit Kenney (M7) si sostituiscono dal registro |
+| D48 | "Gioca" apre la scena ChapterSelect; la mappa scelta passa alla battaglia in `GameRoot.SelectedMapId`. Una mappa si apre con almeno 1 stella sulla precedente dello stesso capitolo | Progressione lineare semplice; le stelle sono già nel salvataggio |
+| D49 | Il mazzo iniziale ha 8 Strutture; i mazzi già salvati non vengono cambiati | Il nuovo giocatore vede subito la varietà; il giocatore esistente non perde le sue scelte |
+| D50 | Il bilanciamento si misura sul bot con il mazzo iniziale: 6 semi per mappa, livelli carta 1, 3 e 5. Obiettivo a livello 1: mappe 1-2 vinte sempre, 3-4 quasi sempre, 5 circa metà delle volte | Un giocatore umano sceglie meglio del bot; la mappa 5 deve restare una sfida |
 
 ## 4. Dati (`Assets/StreamingAssets/Data/`)
 
@@ -139,12 +153,12 @@ Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un 
 | File | Contenuto | Stato |
 |---|---|---|
 | `config.json` | HP della base, modelli delle tessere (anche `tiles.bridge`, il ponte), telecamera, regole di combattimento (`combat`), ondate (`waves`), torri (`towers.maxLevel`), EXP (`experience`), regole delle carte (`cards`), mazzo iniziale (`starterDeck`), velocità di gioco (`gameSpeed`), torre di prova (`debug.testTowerId`) | M2 |
-| `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp`, `armor` e `magicResist` (0–0,95, facoltativi) | M4 (4 nemici: predone, esploratore, bruto corazzato, planatore volante) |
-| `chapters.json` | Capitoli e mappe: dimensioni, `waveSet`, spawn, base, strade, ostacoli | M1 (1 mappa) |
+| `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp`, `armor` e `magicResist` (0–0,95, facoltativi), `boss`, `controlResist` (0–1), `split` (`enemy`, `count`), `summon` (`enemy`, `count`, `interval`), `heal` (`radius`, `amount`, `interval`) | M6 (9 nemici e 2 boss) |
+| `chapters.json` | Capitoli e mappe: dimensioni, `waveSet`, spawn, base, strade, ostacoli | M6 (1 capitolo, 5 mappe) |
 | `strings_it.json` | Testi dell'interfaccia (`chiave → testo`, formato `string.Format`) | M1 |
-| `towers.json` | Torri: `id`, `nameKey`, `descriptionKey`, `tags`, `targets`, `defaultPriority`, `levels` (uno per livello: `model`, `damage`, `damageType`, `range`, `fireInterval`, `projectileModel`, `projectileSpeed`, `splashRadius`, `critChance`, `critMultiplier`, `effects`) | M3 (Cannone, Torre degli Arcieri, Obelisco del Gelo) |
-| `waves.json` | Set di ondate: `firstWaveDelay`, `timeBetweenWaves`, crescita per ondata, `waves` → `groups` (`enemy`, `count`, `interval`, `delay`, `spawn`) | M2 (5 ondate) |
-| `cards.json` | Carte: `id`, `nameKey`, `descriptionKey` (per i Potenziamenti `{0}` = bonus in %), `type` (`structure`, `upgrade`, `path`), `rarity`, `tower` (Struttura), `upgrade` (`scope`, `tag`, `tower`, `stat`, `value`), `path` (`kind`, `span`, `depth`; descrizione con `{0}` = caselle in più e `{1}` = caselle del tratto), `maxStacks` (Potenziamenti e Percorsi) | M4 (3 Strutture, 6 Potenziamenti, 3 Percorsi) |
+| `towers.json` | Torri: `id`, `nameKey`, `descriptionKey`, `tags`, `targets`, `defaultPriority`, `levels` (uno per livello: `model`, `damage`, `damageType`, `range`, `fireInterval`, `projectileModel`, `projectileSpeed`, `splashRadius`, `critChance`, `critMultiplier`, `chainTargets`, `chainRange`, `chainFalloff`, `effects`), `mega` | M6 (10 torri e 2 Torri Mega) |
+| `waves.json` | Set di ondate: `firstWaveDelay`, `timeBetweenWaves`, crescita per ondata, `waves` → `groups` (`enemy`, `count`, `interval`, `delay`, `spawn`) | M6 (5 set, uno per mappa) |
+| `cards.json` | Carte: `id`, `nameKey`, `descriptionKey` (per i Potenziamenti `{0}` = bonus in %), `type` (`structure`, `upgrade`, `path`), `rarity`, `tower` (Struttura), `upgrade` (`scope`, `tag`, `tower`, `stat`, `value`), `path` (`kind`, `span`, `depth`; descrizione con `{0}` = caselle in più e `{1}` = caselle del tratto), `maxStacks` (Potenziamenti e Percorsi), `ability` (Abilità) | M6 (46 carte: 10 Strutture, 2 Mega, 23 Potenziamenti, 5 Percorsi, 6 Abilità) |
 
 ### Mappe
 
@@ -167,6 +181,8 @@ Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un 
 - Valori fuori range.
   - I limiti stanno in `ValidationLimits`: non sono valori di bilanciamento, servono solo a intercettare refusi come una velocità 500 al posto di 5.0.
 - Geometria delle mappe: confini, spawn sul bordo, tratti non diagonali, ostacoli fuori dalla strada, collegamento spawn→base.
+- Nemici speciali (M6): `split` e `summon` verso nemici esistenti, con `count` 1-20; nessun ciclo di figli (A si divide in B che si divide in A); `summon.interval` ≥ 1 s, `heal.interval` ≥ 0,5 s, raggio dell'aura ≤ 10; `controlResist` tra 0 e 1.
+- Fulmine a catena (M6): `chainTargets` 0-10, con `chainRange` > 0, `chainFalloff` in (0, 1] e senza `splashRadius`.
 
 Il test `ShippedDataTests` valida i file veri a ogni esecuzione dei test: un errore nei contenuti fa fallire la suite.
 
@@ -321,7 +337,7 @@ Una sola strada, che il giocatore rimodella (D11).
 ### Nemici volanti (M4)
 
 - **Percorso:** i nemici con `movement: air` volano in linea retta dallo spawn alla base e ignorano strade e carte Percorso.
-- **Bersagli:** li colpiscono solo le torri con `targets` `air` o `both` (oggi gli Arcieri). Anche il danno ad area colpisce solo lo strato giusto.
+- **Bersagli:** li colpiscono solo le torri con `targets` `air` o `both` (Arcieri, Bobina Voltaica, Vedetta Antiaerea, Guglia del Fulmine, Torre delle Braci e le Torri Mega). Anche il danno ad area colpisce solo lo strato giusto.
 - **Grafica:**
   - il modello vola a `flyerHeight` e la sua ombra (figlio `Shadow`) resta a terra;
   - i proiettili salgono verso di lui mentre si avvicinano.
@@ -368,6 +384,45 @@ Una sola strada, che il giocatore rimodella (D11).
 - Formato: `formatVersion`, `coins`, `cardLevels`, `fragments`, `decks` (nome e carte), `activeDeck`, `mapStars`.
 - Versioni: vedi D36-D39. Le migrazioni vanno aggiunte a `SaveMigrations.All` e `SaveData.CurrentVersion` va alzato.
 
+### Nemici speciali e boss (M6)
+
+- **Divisione (`split`):** alla morte nascono `count` nemici `enemy` sul percorso del genitore, distanziati di 0,3 celle all'indietro (mai prima dell'inizio del percorso). Ereditano i moltiplicatori di HP e velocità dell'ondata.
+- **Evocazione (`summon`):** ogni `interval` secondi di battaglia, a partire dal primo intervallo, nello stesso modo.
+- **Cura (`heal`):** ogni `interval` secondi il nemico cura di `amount` (× moltiplicatore HP dell'ondata) sé stesso e i vicini entro `radius`, senza superare gli HP massimi. Il numero di cura appare in verde.
+- **Resistenza ai controlli:** rallentamento × (1 − `controlResist`) e stordimento più corto dello stesso fattore. Veleno, bruciatura e rottura dell'armatura non cambiano.
+- **Boss:** barra della vita in alto al centro e scossa della telecamera (in `BattleVisuals`: arrivo, morte, colpo alla base).
+
+### Fulmine a catena (M6)
+
+- Dopo il colpo sul bersaglio, il fulmine salta al nemico vivo più vicino non ancora colpito, entro `chainRange` dall'ultimo colpito, fino a `chainTargets` salti.
+- Ogni salto moltiplica il danno per `chainFalloff`. Rispetta lo strato (terra/aria) della torre; gli effetti si applicano a tutti i colpiti.
+- Grafica: una linea spezzata tra i nemici colpiti (`ChainLightning`), visibile per `chainLifetime`.
+
+### Capitolo e bilanciamento (M6)
+
+- Mappe del Capitolo 1:
+
+| Mappa | Dimensioni | Spawn | Ondate | Novità |
+|---|---|---|---|---|
+| 1. Guado dei Salici | 12×20 | 1 | 5 | Base del gioco |
+| 2. Passo del Corvo | 12×22 | 1 | 7 | Strada a serpentina, Scudieri e Melme |
+| 3. Rovine di Pietrafonda | 14×20 | 2 | 8 | Due ingressi, Mistici, boss Colosso di Pietra |
+| 4. Cieli di Cenere | 14×22 | 1 | 9 | Molti volanti, Ali di Tempesta |
+| 5. Trono della Regina | 16×22 | 2 | 10 | Colosso a metà, boss Regina dello Sciame |
+
+- Il bot sceglie le carte con priorità fisse: Torre Mega, poi una torre antiaerea se non ne ha, poi fino a 3 tipi di torre, poi i livelli delle torri e i Potenziamenti utili. Piazza le torri dove coprono più strada, fonde le torri uguali, usa le abilità su gruppi di nemici o sui boss.
+- Ultimo report (6 semi per riga):
+
+| Mappa | Vittorie a livello carta 1 | Livello 3 | Livello 5 |
+|---|---|---|---|
+| 1 | 6/6 | 6/6 | 6/6 |
+| 2 | 6/6 | 6/6 | 6/6 |
+| 3 | 5/6 | 6/6 | 6/6 |
+| 4 | 5/6 | 6/6 | 5/6 |
+| 5 | 3/6 | 2/6 | 2/6 |
+
+- I livelli carta pesano poco (+6% a livello) per scelta: la progressione aiuta ma non sostituisce le scelte in battaglia. Sulla mappa 5 il risultato dipende soprattutto da come esce il mazzo.
+
 ### Ritmo del gioco
 
 - `config.gameSpeed.steps` ([1, 2, 3]): il pulsante passa da una velocità alla successiva.
@@ -408,6 +463,6 @@ Una sola strada, che il giocatore rimodella (D11).
 | M3 | EXP, level-up, scelta tra 3 carte, fusione | ✅ |
 | M4 | Carte Percorso, ricalcolo del percorso, nemici aerei | ✅ |
 | M5 | Deckbuilder, collezione, salvataggio, Torre Mega, abilità attive | ✅ |
-| M6 | Contenuti e bilanciamento | — |
+| M6 | Contenuti e bilanciamento | ✅ |
 | M7 | Rifinitura, Kenney kit, impostazioni, build `.exe` | — |
 | M8 | Eroi, modalità infinita (opzionale) | — |

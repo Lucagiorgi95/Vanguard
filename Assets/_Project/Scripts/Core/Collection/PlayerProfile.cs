@@ -57,6 +57,13 @@ namespace Game.Core.Collection
             return mapId != null && Data.MapStars.TryGetValue(mapId, out var stars) ? stars : 0;
         }
 
+        /// <summary>The first map of a chapter is always open; the others open once the previous map is won (1+ star).</summary>
+        public bool IsUnlocked(string mapId)
+        {
+            var previous = _game.PreviousMap(mapId);
+            return _game.Maps.ContainsKey(mapId ?? string.Empty) && (previous == null || StarsOf(previous.Id) > 0);
+        }
+
         /// <summary>Path cards have no level: they change the road, they have no strength to scale.</summary>
         public static bool HasLevels(CardDefinition card)
         {

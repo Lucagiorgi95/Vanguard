@@ -25,8 +25,12 @@ namespace Game.Core.Battle
     /// <summary>Runtime state of one enemy. Views read it every frame; only EnemyService writes it.</summary>
     public sealed class Enemy
     {
-        internal Enemy(int id, EnemyDefinition definition, string spawnId, Route route, int routeVariant, EnemyModifiers modifiers)
+        internal Enemy(int id, EnemyDefinition definition, string spawnId, Route route, int routeVariant, EnemyModifiers modifiers, float startDistance = 0f)
         {
+            Modifiers = modifiers;
+            Distance = startDistance;
+            SummonTimer = definition.Summon != null ? definition.Summon.Interval : 0f;
+            HealTimer = definition.Heal != null ? definition.Heal.Interval : 0f;
             Id = id;
             RouteVariant = routeVariant;
             Definition = definition;
@@ -36,12 +40,21 @@ namespace Game.Core.Battle
             Hp = MaxHp;
             BaseSpeed = definition.Speed * modifiers.SpeedMultiplier;
             IsAlive = true;
-            route.Sample(0f, out var position, out var direction);
+            route.Sample(startDistance, out var position, out var direction);
             Position = position;
             Direction = direction;
         }
 
         public int Id { get; }
+
+        /// <summary>Wave scaling it was spawned with (inherited by the enemies it summons or splits into).</summary>
+        public EnemyModifiers Modifiers { get; }
+
+        public bool IsBoss => Definition.Boss;
+
+        internal float SummonTimer { get; set; }
+
+        internal float HealTimer { get; set; }
 
         public EnemyDefinition Definition { get; }
 
@@ -81,6 +94,12 @@ namespace Game.Core.Battle
 
         public float HpFraction => MaxHp > 0f ? Hp / MaxHp : 0f;
 
+        /// <summary>Applies a status effect, weakened by the enemy's control resistance.</summary>
+        public void ApplyEffect(StatusEffectDefinition effect)
+        {
+            Statuses.Apply(effect, Definition.ControlResist);
+        }
+
         /// <summary>Switches to a new route that starts where the enemy stands now.</summary>
         internal void Reroute(Route route)
         {
@@ -115,6 +134,9 @@ namespace Game.Core.Battle
         /// <summary>Source tower id for damage that no tower dealt directly (poison, burn).</summary>
         public const int NoSourceTower = -1;
 
+        /// <summary>Cells between two enemies summoned or split at the same moment.</summary>
+        private const float ChildSpacing = 0.3f;
+
         private readonly IEventBus _bus;
         private readonly RouteService _routes;
         private readonly BaseHealth _base;
@@ -122,10 +144,20 @@ namespace Game.Core.Battle
         private readonly List<Enemy> _active = new List<Enemy>();
         private readonly Dictionary<int, Enemy> _byId = new Dictionary<int, Enemy>();
         private readonly List<(Enemy Enemy, EnemyRemovalReason Reason)> _pendingRemoval = new List<(Enemy, EnemyRemovalReason)>();
+        private readonly List<(EnemyDefinition Definition, Enemy Parent, float Distance)> _pendingSpawns =
+            new List<(EnemyDefinition, Enemy, float)>();
+        private readonly IReadOnlyDictionary<string, EnemyDefinition> _definitions;
         private int _nextId = 1;
 
-        public EnemyService(IEventBus bus, RouteService routes, BaseHealth baseHealth, CombatConfig combat)
+        /// <param name="definitions">Enemy types by id, for summons and splits (null: those abilities do nothing).</param>
+        public EnemyService(
+            IEventBus bus,
+            RouteService routes,
+            BaseHealth baseHealth,
+            CombatConfig combat,
+            IReadOnlyDictionary<string, EnemyDefinition> definitions = null)
         {
+            _definitions = definitions;
             _bus = bus ?? throw new ArgumentNullException(nameof(bus));
             _routes = routes ?? throw new ArgumentNullException(nameof(routes));
             _base = baseHealth ?? throw new ArgumentNullException(nameof(baseHealth));
@@ -189,7 +221,7 @@ namespace Game.Core.Battle
             var enemy = new Enemy(_nextId++, definition, spawnId, route, variant, modifiers);
             _active.Add(enemy);
             _byId.Add(enemy.Id, enemy);
-            _bus.Publish(new EnemySpawned { EnemyId = enemy.Id });
+            _bus.Publish(new EnemySpawned { EnemyId = enemy.Id, IsBoss = definition.Boss });
             return enemy;
         }
 
@@ -206,17 +238,25 @@ namespace Game.Core.Battle
                 enemy.Statuses.Tick(deltaTime, out var poisonDamage, out var burnDamage);
                 ApplyDamage(enemy, poisonDamage, DamageType.Poison, false, NoSourceTower);
                 ApplyDamage(enemy, burnDamage, DamageType.Fire, false, NoSourceTower);
-                if (!enemy.IsAlive || !enemy.Advance(deltaTime))
+                if (!enemy.IsAlive)
+                {
+                    continue;
+                }
+
+                TickAbilities(enemy, deltaTime);
+                if (!enemy.Advance(deltaTime))
                 {
                     continue;
                 }
 
                 var damage = enemy.Definition.BaseDamage;
                 enemy.IsAlive = false;
-                _bus.Publish(new EnemyReachedBase { EnemyId = enemy.Id, Damage = damage });
+                _bus.Publish(new EnemyReachedBase { EnemyId = enemy.Id, Damage = damage, IsBoss = enemy.IsBoss });
                 _pendingRemoval.Add((enemy, EnemyRemovalReason.ReachedBase));
                 _base.ApplyDamage(damage);
             }
+
+            FlushSpawns();
         }
 
         /// <summary>
@@ -256,8 +296,13 @@ namespace Game.Core.Battle
                     Exp = definition.Exp,
                     Position = enemy.Position,
                     SourceTowerId = sourceTowerId,
+                    IsBoss = definition.Boss,
                 });
                 _pendingRemoval.Add((enemy, EnemyRemovalReason.Killed));
+                if (definition.Split != null)
+                {
+                    QueueSpawns(definition.Split.Enemy, definition.Split.Count, enemy);
+                }
             }
 
             return dealt;
@@ -284,9 +329,79 @@ namespace Game.Core.Battle
             }
         }
 
+        /// <summary>Summon and heal timers of one live enemy.</summary>
+        private void TickAbilities(Enemy enemy, float deltaTime)
+        {
+            var definition = enemy.Definition;
+            if (definition.Summon != null)
+            {
+                enemy.SummonTimer -= deltaTime;
+                if (enemy.SummonTimer <= 0f)
+                {
+                    enemy.SummonTimer += definition.Summon.Interval;
+                    QueueSpawns(definition.Summon.Enemy, definition.Summon.Count, enemy);
+                }
+            }
+
+            if (definition.Heal != null)
+            {
+                enemy.HealTimer -= deltaTime;
+                if (enemy.HealTimer <= 0f)
+                {
+                    enemy.HealTimer += definition.Heal.Interval;
+                    HealAround(enemy, definition.Heal);
+                }
+            }
+        }
+
+        private void HealAround(Enemy healer, EnemyHealDefinition heal)
+        {
+            var amount = heal.Amount * healer.Modifiers.HpMultiplier;
+            foreach (var other in _active)
+            {
+                if (!other.IsAlive || other.Hp >= other.MaxHp || !TargetSelector.IsInRange(healer.Position, heal.Radius, other))
+                {
+                    continue;
+                }
+
+                var restored = Math.Min(amount, other.MaxHp - other.Hp);
+                other.Hp += restored;
+                _bus.Publish(new EnemyHealed { EnemyId = other.Id, Amount = restored, Position = other.Position });
+            }
+        }
+
+        /// <summary>Children appear on the parent's route, a little behind one another (never before the route start).</summary>
+        private void QueueSpawns(string enemyId, int count, Enemy parent)
+        {
+            if (_definitions == null || !_definitions.TryGetValue(enemyId, out var definition))
+            {
+                return;
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                _pendingSpawns.Add((definition, parent, Math.Max(0f, parent.Distance - i * ChildSpacing)));
+            }
+        }
+
+        /// <summary>Adds queued children to the lists; called outside any iteration of the active list.</summary>
+        private void FlushSpawns()
+        {
+            foreach (var (definition, parent, distance) in _pendingSpawns)
+            {
+                var enemy = new Enemy(_nextId++, definition, parent.SpawnId, parent.Route, parent.RouteVariant, parent.Modifiers, distance);
+                _active.Add(enemy);
+                _byId.Add(enemy.Id, enemy);
+                _bus.Publish(new EnemySpawned { EnemyId = enemy.Id, IsBoss = definition.Boss, IsSummoned = true });
+            }
+
+            _pendingSpawns.Clear();
+        }
+
         /// <summary>Drops dead and leaked enemies from the lists and tells the views (EnemyRemoved).</summary>
         public void RemoveDead()
         {
+            FlushSpawns();
             if (_pendingRemoval.Count == 0)
             {
                 return;
@@ -305,6 +420,7 @@ namespace Game.Core.Battle
         /// <summary>Removes every enemy (end of battle, restart).</summary>
         public void Clear()
         {
+            _pendingSpawns.Clear();
             foreach (var enemy in _active)
             {
                 if (enemy.IsAlive)

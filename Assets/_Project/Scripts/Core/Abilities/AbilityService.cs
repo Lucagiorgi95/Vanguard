@@ -167,7 +167,7 @@ namespace Game.Core.Abilities
                 positions.Add(enemy.Position);
                 foreach (var effect in definition.Effects)
                 {
-                    enemy.Statuses.Apply(effect);
+                    enemy.ApplyEffect(effect);
                 }
 
                 _enemies.ApplyDamage(enemy, definition.Damage * power, definition.DamageType, false, EnemyService.NoSourceTower);

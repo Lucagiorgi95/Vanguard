@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Game.UI
 {
     /// <summary>
-    /// Main menu: play (the first map with the active deck, until chapter selection exists in M6),
+    /// Main menu: play (opens the chapter screen),
     /// decks and collection, and the player's coins.
     /// </summary>
     public sealed class MainMenuView : MonoBehaviour
@@ -72,7 +72,7 @@ namespace Game.UI
 
         private static void OnPlay()
         {
-            SceneManager.LoadScene(SceneNames.Battle);
+            SceneManager.LoadScene(SceneNames.ChapterSelect);
         }
 
         private static void OnDecks()
