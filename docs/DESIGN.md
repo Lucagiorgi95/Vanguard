@@ -88,17 +88,28 @@ Regole dell'architettura:
 | D16 | Il validatore considera errori i campi JSON sconosciuti (`MissingMemberHandling.Error`) | Un refuso come `"sped"` verrebbe altrimenti ignorato in silenzio |
 | D17 | `link.xml` preserva `Game.Core` | Newtonsoft crea le classi dati via reflection: con IL2CPP lo stripping le eliminerebbe |
 
+### Decisioni tecniche di M2
+
+| # | Decisione | Motivo |
+|---|---|---|
+| D18 | La casualità delle regole passa da `IGameRandom` (`SeededRandom`); il seme si sceglie con `-seed` | Battaglie e test riproducibili |
+| D19 | Dispose dei presenter: tolgono solo le iscrizioni e non restituiscono i modelli al pool | Gira alla chiusura della scena, quando Unity sta già distruggendo gli oggetti |
+| D20 | Le statistiche di un proiettile si copiano allo sparo | Se la torre si fonde mentre il colpo è in volo, il colpo non cambia |
+| D21 | L'HUD di Battle è generato da `SceneSetup` e porta un marcatore di versione del layout | Un HUD vecchio viene ricreato da capo, senza modificare a mano il YAML della scena |
+
 ## 4. Dati (`Assets/StreamingAssets/Data/`)
 
 Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un formato cambiato non viene letto male in silenzio. Le chiavi JSON sono in camelCase.
 
 | File | Contenuto | Stato |
 |---|---|---|
-| `config.json` | HP della base, modelli delle tessere, telecamera, spawner di test | M1 |
-| `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp` | M1 (1 nemico) |
-| `chapters.json` | Capitoli e mappe: dimensioni, spawn, base, strade, ostacoli | M1 (1 mappa) |
+| `config.json` | HP della base, modelli delle tessere, telecamera, regole di combattimento (`combat`), ondate (`waves`), torri (`towers.maxLevel`), velocità di gioco (`gameSpeed`), torre di prova (`debug.testTowerId`) | M2 |
+| `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp`, `armor` e `magicResist` (0–0,95, facoltativi) | M2 (3 nemici: predone, esploratore, bruto corazzato) |
+| `chapters.json` | Capitoli e mappe: dimensioni, `waveSet`, spawn, base, strade, ostacoli | M1 (1 mappa) |
 | `strings_it.json` | Testi dell'interfaccia (`chiave → testo`, formato `string.Format`) | M1 |
-| `towers.json`, `cards.json`, `waves.json` | Elenchi vuoti, riempiti da M2–M3 | — |
+| `towers.json` | Torri: `id`, `nameKey`, `descriptionKey`, `tags`, `targets`, `defaultPriority`, `levels` (uno per livello: `model`, `damage`, `damageType`, `range`, `fireInterval`, `projectileModel`, `projectileSpeed`, `splashRadius`, `critChance`, `critMultiplier`, `effects`) | M2 (Cannone) |
+| `waves.json` | Set di ondate: `firstWaveDelay`, `timeBetweenWaves`, crescita per ondata, `waves` → `groups` (`enemy`, `count`, `interval`, `delay`, `spawn`) | M2 (5 ondate) |
+| `cards.json` | Elenco vuoto, riempito da M3 | — |
 
 ### Mappe
 
@@ -113,7 +124,8 @@ Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un 
 - File mancanti e JSON malformato, con riga e posizione dell'errore.
 - Campi obbligatori mancanti, campi sconosciuti e decimali in un campo intero.
 - ID vuoti o duplicati; gli ID delle mappe sono unici in tutti i capitoli.
-- Riferimenti rotti: `debug.testEnemyId` deve esistere e ogni `nameKey` deve essere in `strings_it.json`.
+- Riferimenti rotti: `debug.testTowerId`, i nemici delle ondate, il `waveSet` di ogni mappa e gli spawn nominati dai gruppi devono esistere. Ogni `nameKey` e `descriptionKey` deve essere in `strings_it.json`.
+- Torri con un numero di livelli diverso da `config.towers.maxLevel`; ondate senza gruppi; gruppi con `count` < 1; effetti con magnitudo fuori range.
 - Valori fuori range.
   - I limiti stanno in `ValidationLimits`: non sono valori di bilanciamento, servono solo a intercettare refusi come una velocità 500 al posto di 5.0.
 - Geometria delle mappe: confini, spawn sul bordo, tratti non diagonali, ostacoli fuori dalla strada, collegamento spawn→base.
@@ -131,9 +143,76 @@ Il test `ShippedDataTests` valida i file veri a ogni esecuzione dei test: un err
   - `distanza += velocità × dt`, poi posizione e direzione si ricavano dalla rotta.
   - All'arrivo (`distanza ≥ lunghezza della rotta`) il nemico infligge `baseDamage` alla base e viene rimosso.
 - **Base:** `config.base.maxHp` (20). I danni sono limitati a 0. A 0 HP la partita è persa: la simulazione si ferma ed esce l'evento `BaseDestroyed`.
-- **Spawner di test (solo M1):** un `debug.testEnemyId` ogni `debug.testSpawnIntervalSeconds` (2,5 s). In M2 lo sostituiscono le ondate di `waves.json`.
+- Lo spawner di test di M1 è stato sostituito dalle ondate di `waves.json` (M2).
 
-Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 in circa 14,7 s. Senza torri la base cade dopo circa 65 s.
+Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 in circa 14,7 s.
+
+### Torri e combattimento (M2)
+
+- **Piazzamento:** una torre occupa una cella di terreno libero. Strada, spawn, base, ostacoli e celle già occupate sono rifiutati (`BuildService.CanPlace`).
+- **Statistiche per livello:** ogni livello in `towers.json` ha modello, danno, tipo di danno, gittata, cadenza, proiettile, raggio ad area, critico ed effetti.
+  - Il numero di livelli deve essere uguale a `config.towers.maxLevel` (5).
+- **Bersaglio:** solo i nemici vivi entro la gittata (distanza tra i centri, in celle) e dello strato giusto (`targets`: `ground`, `air`, `both`). La priorità si cambia in partita:
+
+  | Priorità | Chi sceglie |
+  |---|---|
+  | Primo | Il nemico con meno strada da fare |
+  | Ultimo | Il nemico con più strada da fare |
+  | Più forte | Il nemico con più HP attuali |
+  | Più vicino | Il nemico più vicino alla torre |
+
+  A parità vince il nemico più vecchio (id più basso): la scelta è deterministica.
+- **Cadenza:** quando `cooldown ≤ 0` e c'è un bersaglio, la torre spara e fa `cooldown += fireInterval`, così la cadenza media resta esatta. Senza bersaglio il cooldown resta a 0: la torre spara appena un nemico entra in gittata, ma non accumula colpi.
+- **Critico:** si tira al momento dello sparo, con il generatore seminato della battaglia. Danno × `critMultiplier`.
+- **Proiettili:** inseguono il bersaglio. Se muore prima, atterrano dove si trovava. Colpiscono entro `combat.projectileHitRadius`.
+  - Con `splashRadius > 0` colpiscono ogni nemico dello strato giusto entro il raggio, altrimenti solo il bersaglio.
+  - Prima applicano gli effetti, poi il danno: così una riduzione armatura vale già per il colpo che la applica.
+- **Mitigazione:**
+  - danno fisico: `danno × (1 − clamp(armatura − riduzioneArmatura, 0, maxDamageReduction))`;
+  - danno elementale (fuoco, ghiaccio, elettrico, veleno): `danno × (1 − clamp(resistenzaMagica, 0, maxDamageReduction))`;
+  - `maxDamageReduction` vale 0,9: nessun nemico è mai immune.
+- **Effetti di stato:** un solo slot per tipo, senza accumulo. Riapplicando un effetto restano la magnitudo più alta e la durata residua più lunga.
+
+  | Effetto | Magnitudo |
+  |---|---|
+  | Rallentamento | Velocità × (1 − m), massimo 0,9 |
+  | Stordimento | Velocità 0 |
+  | Veleno | m danni da veleno al secondo |
+  | Bruciatura | m danni da fuoco al secondo |
+  | Riduzione armatura | Armatura − m |
+
+  I danni nel tempo contano solo per la parte del frame in cui l'effetto era ancora attivo.
+- **Morte:** esce subito `EnemyKilled`, con EXP e torre responsabile (−1 per veleno e bruciatura), poi il nemico viene rimosso a fine tick.
+- **Ordine di un tick:** ondate → effetti e movimento dei nemici → torri e proiettili → rimozione dei morti → controllo vittoria o sconfitta. Un frame lungo viene diviso in passi da al massimo 1/30 s.
+
+### Ondate (M2)
+
+- **Fasi:** conto alla rovescia (`firstWaveDelay`) → generazione → conto alla rovescia (`timeBetweenWaves`) → … → finite.
+  - Il conto alla rovescia dell'ondata successiva parte quando la precedente ha generato l'ultimo nemico, anche se i suoi nemici sono ancora vivi.
+- **Gruppi:** ogni gruppo genera `count` nemici, uno ogni `interval` secondi, a partire da `delay` secondi dall'inizio dell'ondata.
+  - Se `spawn` manca, i nemici ruotano tra tutti gli spawn della mappa.
+- **Crescita:** l'ondata `i` (da 0) ha HP × `(1 + hpGrowthPerWave × i) × hpMultiplier` e velocità × `(1 + speedGrowthPerWave × i) × speedMultiplier`.
+  - I moltiplicatori della singola ondata servono per ondate speciali, come i boss.
+- **Chiama ondata:** solo durante il conto alla rovescia. Dà `floor(secondi rimasti × waves.earlyCallExpPerSecond)` EXP, comunicati con l'evento `WaveStarted`. Li incasserà il sistema EXP di M3.
+- **Vittoria:** tutte le ondate generate, nessun nemico vivo e base in piedi. **Sconfitta:** base a 0 HP.
+
+### Ritmo del gioco
+
+- `config.gameSpeed.steps` ([1, 2, 3]): il pulsante passa da una velocità alla successiva.
+- La pausa (Spazio o pulsante) e il piazzamento fermano la simulazione. Telecamera, UI e animazioni degli effetti continuano.
+
+### Grafica ed effetti di M2
+
+- **Pooling:** modelli di nemici, torri, proiettili e fantasma di piazzamento passano da `PrefabPool`, con un `ObjectPool` per ogni ID modello. Anche i numeri di danno (TextMeshPro 3D) e le particelle hanno un pool.
+- **Nemici:** un flash bianco quando vengono colpiti, applicato con `MaterialPropertyBlock` (nessun materiale duplicato). La barra della vita è sempre rivolta alla telecamera e resta nascosta a vita piena.
+- **Numeri di danno:**
+  - normali in bianco;
+  - critici più grandi, gialli e con "!";
+  - i danni nel tempo vengono sommati per nemico e mostrati ogni 0,5 s, in verde.
+- **Particelle:** l'impatto è scalato sul diametro dell'area, più la particella di morte.
+- **Cannone:** ogni livello è più alto e aggiunge un elemento: anello di bronzo, merli, fascia blu, finiture d'oro e cristallo. Ha anche più canne, così una fusione si riconosce subito.
+  - La torretta (figlio `Turret` del modello) ruota verso il bersaglio.
+- I parametri solo estetici (durate, colori, dimensioni) stanno in `Settings/BattleVisuals.asset`. Le regole di gioco restano tutte nei JSON.
 
 ### Telecamera
 
@@ -153,7 +232,7 @@ Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 
 |---|---|---|
 | M0 | Progetto, pacchetti, assembly, cartelle, scene, event bus, test, Git | ✅ |
 | M1 | Griglia, telecamera, percorso minimo, A*, nemico che arriva alla base, HP della base, DataLoader e validazione | ✅ |
-| M2 | Torre, targeting, proiettili, danni, ondate da JSON, pooling | — |
+| M2 | Torre, targeting, proiettili, danni, ondate da JSON, pooling | ✅ |
 | M3 | EXP, level-up, scelta tra 3 carte, fusione | — |
 | M4 | Carte Percorso, ricalcolo del percorso, nemici aerei | — |
 | M5 | Deckbuilder, collezione, salvataggio, Torre Mega, abilità attive | — |

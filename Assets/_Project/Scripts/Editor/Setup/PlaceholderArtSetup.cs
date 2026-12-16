@@ -37,6 +37,12 @@ namespace Game.EditorTools.Setup
             { "EnemyRed", new Color(0.86f, 0.24f, 0.21f) },
             { "Dark", new Color(0.12f, 0.12f, 0.14f) },
             { "Soil", new Color(0.25f, 0.33f, 0.20f) },
+            { "Iron", new Color(0.22f, 0.23f, 0.26f) },
+            { "Bronze", new Color(0.72f, 0.48f, 0.22f) },
+            { "Gold", new Color(0.95f, 0.76f, 0.22f) },
+            { "Banner", new Color(0.20f, 0.36f, 0.78f) },
+            { "RunnerYellow", new Color(0.95f, 0.80f, 0.20f) },
+            { "BruteViolet", new Color(0.46f, 0.30f, 0.56f) },
         };
 
         private static ModelSpec[] CreateModels() => new[]
@@ -63,9 +69,66 @@ namespace Game.EditorTools.Setup
             new ModelSpec("enemy_raider",
                 new Part(PrimitiveType.Capsule, "EnemyRed", new Vector3(0f, 0.3f, 0f), new Vector3(0.3f, 0.3f, 0.3f)),
                 new Part(PrimitiveType.Cube, "Dark", new Vector3(0f, 0.42f, 0.13f), new Vector3(0.18f, 0.08f, 0.06f))),
+            new ModelSpec("enemy_runner",
+                new Part(PrimitiveType.Capsule, "RunnerYellow", new Vector3(0f, 0.22f, 0f), new Vector3(0.22f, 0.22f, 0.22f)),
+                new Part(PrimitiveType.Cube, "Dark", new Vector3(0f, 0.31f, 0.1f), new Vector3(0.16f, 0.06f, 0.05f)),
+                new Part(PrimitiveType.Cube, "RunnerYellow", new Vector3(0f, 0.28f, -0.14f), new Vector3(0.05f, 0.05f, 0.16f), new Vector3(-30f, 0f, 0f))),
+            new ModelSpec("enemy_brute",
+                new Part(PrimitiveType.Cube, "BruteViolet", new Vector3(0f, 0.3f, 0f), new Vector3(0.46f, 0.5f, 0.4f)),
+                new Part(PrimitiveType.Cube, "Iron", new Vector3(0f, 0.52f, 0f), new Vector3(0.6f, 0.12f, 0.32f)),
+                new Part(PrimitiveType.Cube, "Iron", new Vector3(0f, 0.32f, 0.21f), new Vector3(0.36f, 0.3f, 0.04f)),
+                new Part(PrimitiveType.Cube, "BruteViolet", new Vector3(0f, 0.66f, 0.04f), new Vector3(0.2f, 0.18f, 0.2f))),
+
+            // Cannon, levels 1-5: every level is taller and adds a distinct feature (ring, crenellations,
+            // banner, gold trim) and more barrels, so merges are readable at a glance.
+            new ModelSpec("tower_cannon_lv1",
+                new Part(PrimitiveType.Cylinder, "Stone", new Vector3(0f, 0.15f, 0f), new Vector3(0.7f, 0.15f, 0.7f)),
+                new Part(PrimitiveType.Sphere, "Iron", new Vector3(0f, 0.42f, 0f), new Vector3(0.32f, 0.32f, 0.32f), default, Turret),
+                Barrel(0f, 0.45f, 0.22f, 0.12f, 0.15f)),
+            new ModelSpec("tower_cannon_lv2",
+                new Part(PrimitiveType.Cylinder, "Stone", new Vector3(0f, 0.2f, 0f), new Vector3(0.72f, 0.2f, 0.72f)),
+                new Part(PrimitiveType.Cylinder, "Bronze", new Vector3(0f, 0.38f, 0f), new Vector3(0.78f, 0.03f, 0.78f)),
+                new Part(PrimitiveType.Sphere, "Iron", new Vector3(0f, 0.56f, 0f), new Vector3(0.36f, 0.36f, 0.36f), default, Turret),
+                Barrel(0f, 0.58f, 0.27f, 0.14f, 0.2f)),
+            new ModelSpec("tower_cannon_lv3",
+                new Part(PrimitiveType.Cube, "Stone", new Vector3(0f, 0.25f, 0f), new Vector3(0.8f, 0.5f, 0.8f)),
+                Merlon(0.3f, 0.56f, 0.3f), Merlon(-0.3f, 0.56f, 0.3f), Merlon(0.3f, 0.56f, -0.3f), Merlon(-0.3f, 0.56f, -0.3f),
+                new Part(PrimitiveType.Cube, "Iron", new Vector3(0f, 0.66f, 0f), new Vector3(0.38f, 0.22f, 0.4f), default, Turret),
+                Barrel(-0.09f, 0.68f, 0.3f, 0.11f, 0.2f), Barrel(0.09f, 0.68f, 0.3f, 0.11f, 0.2f)),
+            new ModelSpec("tower_cannon_lv4",
+                new Part(PrimitiveType.Cube, "Stone", new Vector3(0f, 0.3f, 0f), new Vector3(0.82f, 0.6f, 0.82f)),
+                new Part(PrimitiveType.Cube, "Banner", new Vector3(0f, 0.42f, 0f), new Vector3(0.85f, 0.1f, 0.85f)),
+                Merlon(0.31f, 0.66f, 0.31f), Merlon(-0.31f, 0.66f, 0.31f), Merlon(0.31f, 0.66f, -0.31f), Merlon(-0.31f, 0.66f, -0.31f),
+                new Part(PrimitiveType.Cube, "Bronze", new Vector3(0f, 0.8f, 0f), new Vector3(0.42f, 0.24f, 0.44f), default, Turret),
+                Barrel(-0.1f, 0.82f, 0.38f, 0.13f, 0.26f), Barrel(0.1f, 0.82f, 0.38f, 0.13f, 0.26f)),
+            new ModelSpec("tower_cannon_lv5",
+                new Part(PrimitiveType.Cylinder, "Stone", new Vector3(0f, 0.36f, 0f), new Vector3(0.86f, 0.36f, 0.86f)),
+                new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 0.18f, 0f), new Vector3(0.9f, 0.03f, 0.9f)),
+                new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 0.62f, 0f), new Vector3(0.9f, 0.04f, 0.9f)),
+                new Part(PrimitiveType.Cube, "Banner", new Vector3(0f, 0.42f, 0.42f), new Vector3(0.22f, 0.3f, 0.04f)),
+                new Part(PrimitiveType.Sphere, "Gold", new Vector3(0f, 0.88f, 0f), new Vector3(0.46f, 0.46f, 0.46f), default, Turret),
+                Barrel(-0.13f, 0.88f, 0.4f, 0.11f, 0.28f), Barrel(0f, 0.92f, 0.42f, 0.12f, 0.3f), Barrel(0.13f, 0.88f, 0.4f, 0.11f, 0.28f),
+                new Part(PrimitiveType.Cube, "BaseCrystal", new Vector3(0f, 1.16f, 0f), new Vector3(0.14f, 0.14f, 0.14f), new Vector3(45f, 0f, 45f), Turret)),
+
+            new ModelSpec("proj_cannonball",
+                new Part(PrimitiveType.Sphere, "Iron", Vector3.zero, new Vector3(0.18f, 0.18f, 0.18f))),
         };
 
-        [MenuItem("Tools/Setup/Placeholder Art (M1)", priority = 1)]
+        /// <summary>Name of the child that TowerViewPresenter turns towards the target.</summary>
+        private const string Turret = "Turret";
+
+        /// <summary>A barrel pointing +Z (Unity cylinders are 2 units tall along Y, hence halfLength).</summary>
+        private static Part Barrel(float x, float y, float z, float thickness, float halfLength)
+        {
+            return new Part(PrimitiveType.Cylinder, "Iron", new Vector3(x, y, z), new Vector3(thickness, halfLength, thickness), new Vector3(90f, 0f, 0f), Turret);
+        }
+
+        private static Part Merlon(float x, float y, float z)
+        {
+            return new Part(PrimitiveType.Cube, "Stone", new Vector3(x, y, z), new Vector3(0.16f, 0.16f, 0.16f));
+        }
+
+        [MenuItem("Tools/Setup/Placeholder Art", priority = 1)]
         public static void Run()
         {
             SetupUtility.EnsureFolder(MaterialsFolder);
@@ -128,7 +191,7 @@ namespace Game.EditorTools.Setup
                     var piece = GameObject.CreatePrimitive(part.Shape);
                     Object.DestroyImmediate(piece.GetComponent<Collider>()); // Picking uses grid math, not physics.
                     piece.name = $"{part.Material}_{i}";
-                    piece.transform.SetParent(root.transform, false);
+                    piece.transform.SetParent(GetGroup(root.transform, part.Group), false);
                     piece.transform.localPosition = part.Position;
                     piece.transform.localRotation = Quaternion.Euler(part.Euler);
                     piece.transform.localScale = part.Scale;
@@ -142,6 +205,25 @@ namespace Game.EditorTools.Setup
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>Child pivot (at the model origin) that groups parts moving together, e.g. a turret.</summary>
+        private static Transform GetGroup(Transform root, string group)
+        {
+            if (string.IsNullOrEmpty(group))
+            {
+                return root;
+            }
+
+            var existing = root.Find(group);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var created = new GameObject(group).transform;
+            created.SetParent(root, false);
+            return created;
         }
 
         private static ModelRegistry LoadOrCreateRegistry()
@@ -178,13 +260,17 @@ namespace Game.EditorTools.Setup
             public readonly Vector3 Scale;
             public readonly Vector3 Euler;
 
-            public Part(PrimitiveType shape, string material, Vector3 position, Vector3 scale, Vector3 euler = default)
+            /// <summary>Optional child object the part belongs to (null = model root).</summary>
+            public readonly string Group;
+
+            public Part(PrimitiveType shape, string material, Vector3 position, Vector3 scale, Vector3 euler = default, string group = null)
             {
                 Shape = shape;
                 Material = material;
                 Position = position;
                 Scale = scale;
                 Euler = euler;
+                Group = group;
             }
         }
     }

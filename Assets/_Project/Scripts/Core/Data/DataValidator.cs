@@ -21,6 +21,24 @@ namespace Game.Core.Data
         public const float MinCameraPitch = 10f;
         public const float MaxCameraPitch = 89f;
         public const float MaxSpawnIntervalSeconds = 600f;
+        public const float MaxDamageReduction = 0.95f;
+        public const int MinTowerLevels = 1;
+        public const int MaxTowerLevels = 10;
+        public const float MaxTowerDamage = 100_000f;
+        public const float MaxTowerRange = 30f;
+        public const float MinFireInterval = 0.05f;
+        public const float MaxFireInterval = 60f;
+        public const float MaxProjectileSpeed = 100f;
+        public const float MaxSplashRadius = 10f;
+        public const float MaxCritMultiplier = 10f;
+        public const float MaxSlow = 0.9f;
+        public const float MaxEffectDuration = 60f;
+        public const float MaxDamagePerSecond = 100_000f;
+        public const int MaxGroupCount = 1000;
+        public const float MaxWaveMultiplier = 100f;
+        public const float MaxGrowthPerWave = 10f;
+        public const float MaxEarlyCallExpPerSecond = 100f;
+        public const float MaxGameSpeed = 10f;
     }
 
     /// <summary>
@@ -40,9 +58,9 @@ namespace Game.Core.Data
 
             ValidateConfig(data, report);
             ValidateEnemies(data, report);
-            ValidateSimpleEntries(data.TowerList, t => t.Id, t => t.NameKey, "tower", DataFiles.Towers, data, report);
+            ValidateTowers(data, report);
             ValidateSimpleEntries(data.CardList, c => c.Id, c => c.NameKey, "card", DataFiles.Cards, data, report);
-            ValidateSimpleEntries(data.WaveSetList, w => w.Id, _ => null, "wave set", DataFiles.Waves, data, report);
+            ValidateWaveSets(data, report);
             ValidateChapters(data, report);
         }
 
@@ -93,13 +111,150 @@ namespace Game.Core.Data
 
             CheckRange(camera.PitchDeg, ValidationLimits.MinCameraPitch, ValidationLimits.MaxCameraPitch, "camera.pitchDeg", file, report);
 
-            var debug = config.Debug;
-            if (string.IsNullOrEmpty(debug.TestEnemyId) || !data.Enemies.ContainsKey(debug.TestEnemyId))
+            CheckRange(config.Combat.MaxDamageReduction, 0f, ValidationLimits.MaxDamageReduction, "combat.maxDamageReduction", file, report);
+            CheckPositive(config.Combat.ProjectileHitRadius, "combat.projectileHitRadius", file, report);
+            CheckRange(config.Waves.EarlyCallExpPerSecond, 0f, ValidationLimits.MaxEarlyCallExpPerSecond, "waves.earlyCallExpPerSecond", file, report);
+            CheckRange(config.Towers.MaxLevel, ValidationLimits.MinTowerLevels, ValidationLimits.MaxTowerLevels, "towers.maxLevel", file, report);
+
+            if (config.GameSpeed.Steps.Count == 0)
             {
-                report.AddError(file, $"debug.testEnemyId '{debug.TestEnemyId}' does not match any enemy in {DataFiles.Enemies}.");
+                report.AddError(file, "gameSpeed.steps must list at least one speed.");
             }
 
-            CheckRange(debug.TestSpawnIntervalSeconds, float.Epsilon, ValidationLimits.MaxSpawnIntervalSeconds, "debug.testSpawnIntervalSeconds", file, report);
+            for (var i = 0; i < config.GameSpeed.Steps.Count; i++)
+            {
+                CheckRange(config.GameSpeed.Steps[i], float.Epsilon, ValidationLimits.MaxGameSpeed, $"gameSpeed.steps[{i}]", file, report);
+            }
+
+            var debug = config.Debug;
+            if (string.IsNullOrEmpty(debug.TestTowerId) || !data.Towers.ContainsKey(debug.TestTowerId))
+            {
+                report.AddError(file, $"debug.testTowerId '{debug.TestTowerId}' does not match any tower in {DataFiles.Towers}.");
+            }
+        }
+
+        private static void ValidateTowers(GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Towers;
+            var maxLevel = data.Config.Towers.MaxLevel;
+            CheckUniqueIds(data.TowerList, t => t.Id, "tower", file, report);
+            foreach (var tower in data.TowerList)
+            {
+                if (tower == null)
+                {
+                    report.AddError(file, "null entry in 'towers'.");
+                    continue;
+                }
+
+                var label = $"tower '{tower.Id}'";
+                CheckStringKey(tower.NameKey, label, file, data, report);
+                CheckStringKey(tower.DescriptionKey, $"{label} description", file, data, report);
+                if (tower.Levels.Count != maxLevel)
+                {
+                    report.AddError(file, $"{label} defines {tower.Levels.Count} levels; config.towers.maxLevel requires {maxLevel}.");
+                }
+
+                for (var i = 0; i < tower.Levels.Count; i++)
+                {
+                    var level = tower.Levels[i];
+                    var levelLabel = $"{label} level {i + 1}";
+                    if (level == null)
+                    {
+                        report.AddError(file, $"{levelLabel} is null.");
+                        continue;
+                    }
+
+                    CheckNotEmpty(level.Model, $"{levelLabel}.model", file, report);
+                    CheckNotEmpty(level.ProjectileModel, $"{levelLabel}.projectileModel", file, report);
+                    CheckRange(level.Damage, float.Epsilon, ValidationLimits.MaxTowerDamage, $"{levelLabel}.damage", file, report);
+                    CheckRange(level.Range, float.Epsilon, ValidationLimits.MaxTowerRange, $"{levelLabel}.range", file, report);
+                    CheckRange(level.FireInterval, ValidationLimits.MinFireInterval, ValidationLimits.MaxFireInterval, $"{levelLabel}.fireInterval", file, report);
+                    CheckRange(level.ProjectileSpeed, float.Epsilon, ValidationLimits.MaxProjectileSpeed, $"{levelLabel}.projectileSpeed", file, report);
+                    CheckRange(level.SplashRadius, 0f, ValidationLimits.MaxSplashRadius, $"{levelLabel}.splashRadius", file, report);
+                    CheckRange(level.CritChance, 0f, 1f, $"{levelLabel}.critChance", file, report);
+                    CheckRange(level.CritMultiplier, 1f, ValidationLimits.MaxCritMultiplier, $"{levelLabel}.critMultiplier", file, report);
+                    ValidateEffects(level.Effects, levelLabel, file, report);
+                }
+            }
+        }
+
+        private static void ValidateEffects(List<Combat.StatusEffectDefinition> effects, string owner, string file, ValidationReport report)
+        {
+            for (var i = 0; i < effects.Count; i++)
+            {
+                var effect = effects[i];
+                if (effect == null)
+                {
+                    report.AddError(file, $"{owner} effect #{i} is null.");
+                    continue;
+                }
+
+                var label = $"{owner} effect #{i} ({effect.Type})";
+                CheckRange(effect.Duration, float.Epsilon, ValidationLimits.MaxEffectDuration, $"{label}.duration", file, report);
+                switch (effect.Type)
+                {
+                    case Combat.StatusEffectType.Slow:
+                        CheckRange(effect.Magnitude, float.Epsilon, ValidationLimits.MaxSlow, $"{label}.magnitude", file, report);
+                        break;
+                    case Combat.StatusEffectType.Poison:
+                    case Combat.StatusEffectType.Burn:
+                        CheckRange(effect.Magnitude, float.Epsilon, ValidationLimits.MaxDamagePerSecond, $"{label}.magnitude", file, report);
+                        break;
+                    case Combat.StatusEffectType.ArmorBreak:
+                        CheckRange(effect.Magnitude, float.Epsilon, 1f, $"{label}.magnitude", file, report);
+                        break;
+                }
+            }
+        }
+
+        private static void ValidateWaveSets(GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Waves;
+            CheckUniqueIds(data.WaveSetList, w => w.Id, "wave set", file, report);
+            foreach (var set in data.WaveSetList)
+            {
+                if (set == null)
+                {
+                    report.AddError(file, "null entry in 'waveSets'.");
+                    continue;
+                }
+
+                var label = $"wave set '{set.Id}'";
+                CheckRange(set.FirstWaveDelay, 0f, ValidationLimits.MaxSpawnIntervalSeconds, $"{label}.firstWaveDelay", file, report);
+                CheckRange(set.TimeBetweenWaves, 0f, ValidationLimits.MaxSpawnIntervalSeconds, $"{label}.timeBetweenWaves", file, report);
+                CheckRange(set.HpGrowthPerWave, 0f, ValidationLimits.MaxGrowthPerWave, $"{label}.hpGrowthPerWave", file, report);
+                CheckRange(set.SpeedGrowthPerWave, 0f, ValidationLimits.MaxGrowthPerWave, $"{label}.speedGrowthPerWave", file, report);
+                if (set.Waves.Count == 0)
+                {
+                    report.AddError(file, $"{label} has no waves.");
+                }
+
+                for (var w = 0; w < set.Waves.Count; w++)
+                {
+                    var wave = set.Waves[w];
+                    var waveLabel = $"{label} wave {w + 1}";
+                    CheckRange(wave.HpMultiplier, float.Epsilon, ValidationLimits.MaxWaveMultiplier, $"{waveLabel}.hpMultiplier", file, report);
+                    CheckRange(wave.SpeedMultiplier, float.Epsilon, ValidationLimits.MaxWaveMultiplier, $"{waveLabel}.speedMultiplier", file, report);
+                    if (wave.Groups.Count == 0)
+                    {
+                        report.AddError(file, $"{waveLabel} has no groups.");
+                    }
+
+                    for (var g = 0; g < wave.Groups.Count; g++)
+                    {
+                        var group = wave.Groups[g];
+                        var groupLabel = $"{waveLabel} group {g + 1}";
+                        if (string.IsNullOrEmpty(group.Enemy) || !data.Enemies.ContainsKey(group.Enemy))
+                        {
+                            report.AddError(file, $"{groupLabel}: enemy '{group.Enemy}' does not exist in {DataFiles.Enemies}.");
+                        }
+
+                        CheckRange(group.Count, 1, ValidationLimits.MaxGroupCount, $"{groupLabel}.count", file, report);
+                        CheckRange(group.Interval, 0f, ValidationLimits.MaxSpawnIntervalSeconds, $"{groupLabel}.interval", file, report);
+                        CheckRange(group.Delay, 0f, ValidationLimits.MaxSpawnIntervalSeconds, $"{groupLabel}.delay", file, report);
+                    }
+                }
+            }
         }
 
         private static void ValidateEnemies(GameData data, ValidationReport report)
@@ -121,6 +276,8 @@ namespace Game.Core.Data
                 CheckRange(enemy.Speed, float.Epsilon, ValidationLimits.MaxEnemySpeed, $"{label}.speed", file, report);
                 CheckRange(enemy.BaseDamage, 0, ValidationLimits.MaxBaseDamage, $"{label}.baseDamage", file, report);
                 CheckRange(enemy.Exp, 0, ValidationLimits.MaxEnemyExp, $"{label}.exp", file, report);
+                CheckRange(enemy.Armor, 0f, ValidationLimits.MaxDamageReduction, $"{label}.armor", file, report);
+                CheckRange(enemy.MagicResist, 0f, ValidationLimits.MaxDamageReduction, $"{label}.magicResist", file, report);
             }
         }
 
@@ -198,6 +355,7 @@ namespace Game.Core.Data
             const string file = DataFiles.Chapters;
             var label = $"map '{map.Id}'";
             CheckStringKey(map.NameKey, label, file, data, report);
+            ValidateMapWaveSet(map, label, data, report);
 
             var sizeOk = CheckRange(map.Width, ValidationLimits.MinGridSize, ValidationLimits.MaxGridSize, $"{label}.width", file, report)
                          & CheckRange(map.Height, ValidationLimits.MinGridSize, ValidationLimits.MaxGridSize, $"{label}.height", file, report);
@@ -294,6 +452,34 @@ namespace Game.Core.Data
                 else if (!_pathfinder.HasPath(grid, spawn.Cell, map.Base))
                 {
                     report.AddError(file, $"{label} has no road from spawn '{spawn.Id}' {spawn.Cell} to the base {map.Base}.");
+                }
+            }
+        }
+
+        /// <summary>The wave set must exist, and groups pinned to a spawn must name a spawn of this map.</summary>
+        private static void ValidateMapWaveSet(MapDefinition map, string label, GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Chapters;
+            if (string.IsNullOrEmpty(map.WaveSet) || !data.WaveSets.TryGetValue(map.WaveSet, out var set))
+            {
+                report.AddError(file, $"{label}: wave set '{map.WaveSet}' does not exist in {DataFiles.Waves}.");
+                return;
+            }
+
+            var spawnIds = new HashSet<string>();
+            foreach (var spawn in map.Spawns)
+            {
+                spawnIds.Add(spawn.Id);
+            }
+
+            for (var w = 0; w < set.Waves.Count; w++)
+            {
+                foreach (var group in set.Waves[w].Groups)
+                {
+                    if (!string.IsNullOrEmpty(group.Spawn) && !spawnIds.Contains(group.Spawn))
+                    {
+                        report.AddError(file, $"{label}: wave {w + 1} of '{set.Id}' uses spawn '{group.Spawn}', which this map does not have.");
+                    }
                 }
             }
         }

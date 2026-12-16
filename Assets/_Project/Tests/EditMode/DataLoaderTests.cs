@@ -98,7 +98,7 @@ namespace Game.Tests.Core
         public void BrokenReferenceFromConfig_IsReported()
         {
             var data = TestData.Valid();
-            data.Config["debug"]["testEnemyId"] = "ghost";
+            data.Config["debug"]["testTowerId"] = "ghost";
 
             AssertHasError(data.Load(), DataFiles.Config, "'ghost'");
         }
@@ -207,6 +207,111 @@ namespace Game.Tests.Core
             ((JArray)data.Chapters["chapters"]).Add(second);
 
             AssertHasError(data.Load(), DataFiles.Chapters, "duplicate map id 'm1'");
+        }
+
+        // ------------------------------------------------------------ towers and waves (M2)
+
+        [Test]
+        public void ValidData_LoadsTowersAndWaves()
+        {
+            var data = TestData.Valid().Load().Data;
+
+            var gun = data.Towers["gun"];
+            Assert.AreEqual(2, gun.Levels.Count);
+            Assert.AreEqual(Game.Core.Combat.TargetLayer.Ground, gun.Targets, "Default layer.");
+            Assert.AreEqual(1f, gun.Levels[0].CritMultiplier, "Default crit multiplier.");
+            Assert.AreEqual(2, data.WaveSets["w1"].Waves.Count);
+            Assert.AreEqual(0.5f, data.WaveSets["w1"].Waves[1].Groups[0].Delay);
+        }
+
+        [Test]
+        public void TowerLevelCount_MustMatchMaxLevel()
+        {
+            var data = TestData.Valid();
+            ((JArray)data.Towers["towers"][0]["levels"]).RemoveAt(1);
+
+            AssertHasError(data.Load(), DataFiles.Towers, "defines 1 levels");
+        }
+
+        [Test]
+        public void TowerValueOutOfRange_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Towers["towers"][0]["levels"][1]["fireInterval"] = 0;
+
+            AssertHasError(data.Load(), DataFiles.Towers, "level 2.fireInterval");
+        }
+
+        [Test]
+        public void TowerEffectOutOfRange_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Towers["towers"][0]["levels"][0]["effects"] = JArray.Parse("[ { 'type': 'slow', 'magnitude': 1.5, 'duration': 1 } ]");
+
+            AssertHasError(data.Load(), DataFiles.Towers, "magnitude");
+        }
+
+        [Test]
+        public void MissingTowerDescription_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Towers["towers"][0]["descriptionKey"] = "tower.nothing";
+
+            AssertHasError(data.Load(), DataFiles.Towers, "tower.nothing");
+        }
+
+        [Test]
+        public void WaveWithUnknownEnemy_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Waves["waveSets"][0]["waves"][0]["groups"][0]["enemy"] = "ghost";
+
+            AssertHasError(data.Load(), DataFiles.Waves, "enemy 'ghost'");
+        }
+
+        [Test]
+        public void WaveWithoutGroups_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Waves["waveSets"][0]["waves"][1]["groups"] = new JArray();
+
+            AssertHasError(data.Load(), DataFiles.Waves, "wave 2 has no groups");
+        }
+
+        [Test]
+        public void MapWithUnknownWaveSet_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Map["waveSet"] = "nope";
+
+            AssertHasError(data.Load(), DataFiles.Chapters, "wave set 'nope'");
+        }
+
+        [Test]
+        public void WaveGroupOnUnknownSpawn_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Waves["waveSets"][0]["waves"][0]["groups"][0]["spawn"] = "north";
+
+            AssertHasError(data.Load(), DataFiles.Chapters, "spawn 'north'");
+        }
+
+        [Test]
+        public void EnemyArmourOutOfRange_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Enemies["enemies"][1]["armor"] = 1;
+
+            AssertHasError(data.Load(), DataFiles.Enemies, "armor");
+        }
+
+        [Test]
+        public void EmptyGameSpeeds_AreReported()
+        {
+            var data = TestData.Valid();
+            data.Config["gameSpeed"]["steps"] = new JArray();
+
+            AssertHasError(data.Load(), DataFiles.Config, "gameSpeed.steps");
         }
     }
 }

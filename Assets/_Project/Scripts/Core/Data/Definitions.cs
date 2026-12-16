@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Core.Combat;
 using Game.Core.Grid;
 using Newtonsoft.Json;
 
@@ -28,7 +29,51 @@ namespace Game.Core.Data
         public CameraConfig Camera { get; set; }
 
         [JsonProperty(Required = Required.Always)]
+        public CombatConfig Combat { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public WaveRulesConfig Waves { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public TowerRulesConfig Towers { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public GameSpeedConfig GameSpeed { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
         public DebugConfig Debug { get; set; }
+    }
+
+    public sealed class GameSpeedConfig
+    {
+        /// <summary>Speed multipliers cycled by the speed button; the first is the speed at battle start.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public List<float> Steps { get; set; } = new List<float>();
+    }
+
+    public sealed class CombatConfig
+    {
+        /// <summary>Cap on armour and magic resistance after every modifier (0.9 = at most −90% damage).</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float MaxDamageReduction { get; set; }
+
+        /// <summary>A projectile hits when it gets this close (cells) to its aim point.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float ProjectileHitRadius { get; set; }
+    }
+
+    public sealed class WaveRulesConfig
+    {
+        /// <summary>EXP granted per second of countdown skipped with "Chiama ondata".</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float EarlyCallExpPerSecond { get; set; }
+    }
+
+    public sealed class TowerRulesConfig
+    {
+        /// <summary>Highest tower level reachable by merging. Every tower defines exactly this many levels.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int MaxLevel { get; set; }
     }
 
     public sealed class BaseConfig
@@ -105,13 +150,11 @@ namespace Game.Core.Data
         public float BoundsPadding { get; set; }
     }
 
-    /// <summary>Scaffolding used until waves arrive (M2).</summary>
+    /// <summary>Prototype helpers, used until level-up cards drive tower placement (M3).</summary>
     public sealed class DebugConfig
     {
-        /// <summary>Enemy spawned periodically in the test battle.</summary>
-        public string TestEnemyId { get; set; }
-
-        public float TestSpawnIntervalSeconds { get; set; }
+        /// <summary>Tower placed with the T key in the test battle.</summary>
+        public string TestTowerId { get; set; }
     }
 
     // ---------------------------------------------------------------- enemies.json
@@ -154,6 +197,12 @@ namespace Game.Core.Data
         /// <summary>Experience granted when killed (used from M3).</summary>
         [JsonProperty(Required = Required.Always)]
         public int Exp { get; set; }
+
+        /// <summary>Fraction of physical damage ignored (0.4 = −40%).</summary>
+        public float Armor { get; set; }
+
+        /// <summary>Fraction of elemental damage ignored (magic shield).</summary>
+        public float MagicResist { get; set; }
     }
 
     // ---------------------------------------------------------------- chapters.json
@@ -187,6 +236,10 @@ namespace Game.Core.Data
 
         [JsonProperty(Required = Required.Always)]
         public int Height { get; set; }
+
+        /// <summary>Id of the wave set in waves.json played on this map.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public string WaveSet { get; set; }
 
         [JsonProperty(Required = Required.Always)]
         public List<SpawnDefinition> Spawns { get; set; } = new List<SpawnDefinition>();
@@ -229,6 +282,60 @@ namespace Game.Core.Data
 
         [JsonProperty(Required = Required.Always)]
         public string NameKey { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public string DescriptionKey { get; set; }
+
+        /// <summary>Synergy tags (Fisico, Fuoco, ...): upgrades can target every tower with a tag.</summary>
+        public List<DamageType> Tags { get; set; } = new List<DamageType>();
+
+        public TargetLayer Targets { get; set; } = TargetLayer.Ground;
+
+        public TargetPriority DefaultPriority { get; set; } = TargetPriority.First;
+
+        /// <summary>One entry per level, from level 1 to config.towers.maxLevel.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public List<TowerLevelDefinition> Levels { get; set; } = new List<TowerLevelDefinition>();
+    }
+
+    /// <summary>Stats of a tower at one level. Every level has its own model, so merges are visible.</summary>
+    public sealed class TowerLevelDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public string Model { get; set; }
+
+        /// <summary>Damage per hit, before armour/resistance.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float Damage { get; set; }
+
+        public DamageType DamageType { get; set; } = DamageType.Physical;
+
+        /// <summary>Cells, from the tower's cell centre to the enemy.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float Range { get; set; }
+
+        /// <summary>Seconds between shots.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float FireInterval { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public string ProjectileModel { get; set; }
+
+        /// <summary>Cells per second.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float ProjectileSpeed { get; set; }
+
+        /// <summary>0 = single target; otherwise every enemy within this radius of the impact is hit.</summary>
+        public float SplashRadius { get; set; }
+
+        /// <summary>Chance (0-1) that a shot is critical.</summary>
+        public float CritChance { get; set; }
+
+        /// <summary>Damage multiplier of a critical shot.</summary>
+        public float CritMultiplier { get; set; } = 1f;
+
+        /// <summary>Status effects applied to every enemy hit.</summary>
+        public List<StatusEffectDefinition> Effects { get; set; } = new List<StatusEffectDefinition>();
     }
 
     public sealed class CardsFile : DataFile
@@ -250,10 +357,57 @@ namespace Game.Core.Data
         public List<WaveSetDefinition> WaveSets { get; set; } = new List<WaveSetDefinition>();
     }
 
+    /// <summary>The sequence of waves of one map.</summary>
     public sealed class WaveSetDefinition
     {
         [JsonProperty(Required = Required.Always)]
         public string Id { get; set; }
+
+        /// <summary>Countdown before the first wave (seconds): time to place the first towers.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float FirstWaveDelay { get; set; }
+
+        /// <summary>Countdown started when a wave has finished spawning.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float TimeBetweenWaves { get; set; }
+
+        /// <summary>Enemy HP × (1 + hpGrowthPerWave × waveIndex), waveIndex starting at 0.</summary>
+        public float HpGrowthPerWave { get; set; }
+
+        /// <summary>Enemy speed × (1 + speedGrowthPerWave × waveIndex).</summary>
+        public float SpeedGrowthPerWave { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public List<WaveDefinition> Waves { get; set; } = new List<WaveDefinition>();
+    }
+
+    public sealed class WaveDefinition
+    {
+        /// <summary>Extra multipliers for special waves (e.g. a boss wave), on top of the per-wave growth.</summary>
+        public float HpMultiplier { get; set; } = 1f;
+
+        public float SpeedMultiplier { get; set; } = 1f;
+
+        [JsonProperty(Required = Required.Always)]
+        public List<SpawnGroupDefinition> Groups { get; set; } = new List<SpawnGroupDefinition>();
+    }
+
+    /// <summary>"count" enemies of one type, one every "interval" seconds, starting "delay" seconds into the wave.</summary>
+    public sealed class SpawnGroupDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public string Enemy { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int Count { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public float Interval { get; set; }
+
+        public float Delay { get; set; }
+
+        /// <summary>Spawn id on the map; null = rotate through every spawn.</summary>
+        public string Spawn { get; set; }
     }
 
     // ---------------------------------------------------------------- strings_it.json

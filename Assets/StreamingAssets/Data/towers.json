@@ -1,4 +1,26 @@
 {
   "formatVersion": 1,
-  "towers": []
+  "towers": [
+    {
+      "id": "cannon",
+      "nameKey": "tower.cannon.name",
+      "descriptionKey": "tower.cannon.desc",
+      "tags": ["physical"],
+      "targets": "ground",
+      "defaultPriority": "first",
+      "levels": [
+        { "model": "tower_cannon_lv1", "damage": 10, "damageType": "physical", "range": 3.0, "fireInterval": 1.0,
+          "projectileModel": "proj_cannonball", "projectileSpeed": 9, "splashRadius": 0.75, "critChance": 0.05, "critMultiplier": 1.5 },
+        { "model": "tower_cannon_lv2", "damage": 18, "damageType": "physical", "range": 3.2, "fireInterval": 1.0,
+          "projectileModel": "proj_cannonball", "projectileSpeed": 9, "splashRadius": 0.8, "critChance": 0.07, "critMultiplier": 1.5 },
+        { "model": "tower_cannon_lv3", "damage": 32, "damageType": "physical", "range": 3.4, "fireInterval": 0.95,
+          "projectileModel": "proj_cannonball", "projectileSpeed": 10, "splashRadius": 0.9, "critChance": 0.1, "critMultiplier": 1.6 },
+        { "model": "tower_cannon_lv4", "damage": 58, "damageType": "physical", "range": 3.6, "fireInterval": 0.9,
+          "projectileModel": "proj_cannonball", "projectileSpeed": 10, "splashRadius": 1.0, "critChance": 0.12, "critMultiplier": 1.7 },
+        { "model": "tower_cannon_lv5", "damage": 104, "damageType": "physical", "range": 4.0, "fireInterval": 0.85,
+          "projectileModel": "proj_cannonball", "projectileSpeed": 11, "splashRadius": 1.2, "critChance": 0.15, "critMultiplier": 1.8,
+          "effects": [ { "type": "armorBreak", "magnitude": 0.15, "duration": 2.0 } ] }
+      ]
+    }
+  ]
 }

@@ -32,6 +32,12 @@ namespace Game.Presentation.Input
             DragPan = new InputAction("DragPan", InputActionType.Button, "<Mouse>/middleButton");
             PointerDelta = new InputAction("PointerDelta", InputActionType.PassThrough, "<Pointer>/delta", expectedControlType: "Vector2");
             PointerPosition = new InputAction("PointerPosition", InputActionType.PassThrough, "<Pointer>/position", expectedControlType: "Vector2");
+
+            Confirm = new InputAction("Confirm", InputActionType.Button, "<Mouse>/leftButton");
+            Cancel = new InputAction("Cancel", InputActionType.Button, "<Mouse>/rightButton");
+            Cancel.AddBinding("<Keyboard>/escape");
+            PlaceTestTower = new InputAction("PlaceTestTower", InputActionType.Button, "<Keyboard>/t");
+            Pause = new InputAction("Pause", InputActionType.Button, "<Keyboard>/space");
             Restart = new InputAction("Restart", InputActionType.Button, "<Keyboard>/r");
         }
 
@@ -50,6 +56,18 @@ namespace Game.Presentation.Input
         public InputAction PointerDelta { get; }
 
         public InputAction PointerPosition { get; }
+
+        /// <summary>Left click: place / select.</summary>
+        public InputAction Confirm { get; }
+
+        /// <summary>Right click or Esc: cancel placement / clear selection.</summary>
+        public InputAction Cancel { get; }
+
+        /// <summary>T: place the test tower (prototype helper until cards, M3).</summary>
+        public InputAction PlaceTestTower { get; }
+
+        /// <summary>Space: pause / resume.</summary>
+        public InputAction Pause { get; }
 
         /// <summary>R: restart the battle (prototype helper).</summary>
         public InputAction Restart { get; }
@@ -80,7 +98,7 @@ namespace Game.Presentation.Input
 
         private InputAction[] All()
         {
-            return new[] { Pan, Rotate, Zoom, DragPan, PointerDelta, PointerPosition, Restart };
+            return new[] { Pan, Rotate, Zoom, DragPan, PointerDelta, PointerPosition, Confirm, Cancel, PlaceTestTower, Pause, Restart };
         }
     }
 }

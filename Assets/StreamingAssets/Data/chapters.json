@@ -10,6 +10,7 @@
           "nameKey": "map.ch1_m1.name",
           "width": 12,
           "height": 20,
+          "waveSet": "ch1_m1",
           "spawns": [
             { "id": "north", "cell": [4, 19] }
           ],

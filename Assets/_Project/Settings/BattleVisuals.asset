@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a3fb274620851c42a4029cdfdaee5ef, type: 3}
+  m_Name: BattleVisuals
+  m_EditorClassIdentifier: Game.Presentation::Game.Presentation.Art.BattleVisuals
+  healthBarBack: {fileID: 2100000, guid: b92b94fc90be07449bd865733ed17c07, type: 2}
+  healthBarFill: {fileID: 2100000, guid: 3ba35d40cba105d42afcbb53569fbb53, type: 2}
+  rangeLine: {fileID: 2100000, guid: 48f46f8e44ab17a44aa8b6e259d9c9be, type: 2}
+  placementValid: {fileID: 2100000, guid: 3d464ebd89474aa4a99290dab226b96f, type: 2}
+  placementInvalid: {fileID: 2100000, guid: 13f867a4ed084c649aed4796b4c1887f, type: 2}
+  impactVfx: {fileID: 4281741662159167923, guid: ee670d0f4fa8ac742b61be4fd5ae5e83, type: 3}
+  deathVfx: {fileID: 94444418847137308, guid: 0c4d26635654dd444931b19714b52621, type: 3}
+  hitFlashDuration: 0.08
+  hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  healthBarSize: {x: 0.6, y: 0.07}
+  healthBarMargin: 0.15
+  turretTurnSpeed: 540
+  projectileHeight: 0.55
+  damageNumberLifetime: 0.8
+  damageNumberRise: 0.9
+  damageNumberFontSize: 3.5
+  criticalNumberScale: 1.5
+  damageNumberSpawnHeight: 0.9
+  damageNumberColor: {r: 1, g: 1, b: 1, a: 1}
+  criticalNumberColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  damageOverTimeColor: {r: 0.6, g: 1, b: 0.4, a: 1}
+  damageOverTimeNumberInterval: 0.5
+  singleTargetImpactScale: 0.5
+  rangeLineWidth: 0.05
+  rangeLineSegments: 64
+  rangeLineHeight: 0.05
+  placementMarkerHeight: 0.02

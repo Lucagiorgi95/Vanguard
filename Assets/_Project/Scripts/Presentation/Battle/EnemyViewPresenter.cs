@@ -8,8 +8,8 @@ using UnityEngine;
 namespace Game.Presentation.Battle
 {
     /// <summary>
-    /// Keeps one model per live enemy: created on EnemySpawned, released on EnemyRemoved,
-    /// moved every frame from the simulation state. (Instantiate/Destroy for now; pooled from M2.)
+    /// One pooled model per live enemy: taken on EnemySpawned, returned on EnemyRemoved,
+    /// moved every frame from the simulation state; flashes and updates its health bar when hit.
     /// </summary>
     public sealed class EnemyViewPresenter : IDisposable
     {
@@ -17,23 +17,36 @@ namespace Game.Presentation.Battle
         private const float MinHeadingSqrMagnitude = 0.0001f;
 
         private readonly EnemyService _enemies;
-        private readonly ModelRegistry _registry;
+        private readonly PrefabPool _pool;
+        private readonly BattleVisuals _visuals;
+        private readonly Camera _camera;
         private readonly Transform _parent;
-        private readonly Dictionary<int, Transform> _views = new Dictionary<int, Transform>();
+        private readonly Dictionary<int, EnemyView> _views = new Dictionary<int, EnemyView>();
         private readonly List<int> _staleIds = new List<int>();
-        private readonly IDisposable _spawnedSubscription;
-        private readonly IDisposable _removedSubscription;
+        private readonly IDisposable[] _subscriptions;
 
-        public EnemyViewPresenter(EnemyService enemies, IEventBus bus, ModelRegistry registry, Transform parent)
+        public EnemyViewPresenter(EnemyService enemies, IEventBus bus, PrefabPool pool, BattleVisuals visuals, Camera viewCamera, Transform parent)
         {
             _enemies = enemies;
-            _registry = registry;
+            _pool = pool;
+            _visuals = visuals;
+            _camera = viewCamera;
             _parent = parent;
-            _spawnedSubscription = bus.Subscribe<EnemySpawned>(OnEnemySpawned);
-            _removedSubscription = bus.Subscribe<EnemyRemoved>(OnEnemyRemoved);
+            _subscriptions = new[]
+            {
+                bus.Subscribe<EnemySpawned>(OnEnemySpawned),
+                bus.Subscribe<EnemyRemoved>(OnEnemyRemoved),
+                bus.Subscribe<EnemyDamaged>(OnEnemyDamaged),
+            };
         }
 
         public int Count => _views.Count;
+
+        /// <summary>World position of an enemy's model, for effects that follow it.</summary>
+        public bool TryGetView(int enemyId, out EnemyView view)
+        {
+            return _views.TryGetValue(enemyId, out view);
+        }
 
         /// <summary>Copies simulation positions to the models. Call once per frame after the simulation tick.</summary>
         public void Sync()
@@ -47,7 +60,7 @@ namespace Game.Presentation.Battle
                     continue;
                 }
 
-                var view = pair.Value;
+                var view = pair.Value.transform;
                 view.position = WorldMapping.ToWorld(enemy.Position);
                 var heading = WorldMapping.ToWorldDirection(enemy.Direction);
                 if (heading.sqrMagnitude > MinHeadingSqrMagnitude)
@@ -65,16 +78,12 @@ namespace Game.Presentation.Battle
 
         public void Dispose()
         {
-            _spawnedSubscription.Dispose();
-            _removedSubscription.Dispose();
-            foreach (var view in _views.Values)
+            foreach (var subscription in _subscriptions)
             {
-                if (view != null)
-                {
-                    UnityEngine.Object.Destroy(view.gameObject);
-                }
+                subscription.Dispose();
             }
 
+            // Models are not released: Dispose runs at scene teardown, when Unity destroys them anyway.
             _views.Clear();
         }
 
@@ -85,9 +94,33 @@ namespace Game.Presentation.Battle
                 return;
             }
 
-            var view = _registry.Spawn(enemy.Definition.Model, _parent).transform;
-            view.name = $"Enemy {enemy.Id} ({enemy.Definition.Id})";
+            var instance = _pool.Get(enemy.Definition.Model, _parent);
+            instance.name = $"Enemy {enemy.Id} ({enemy.Definition.Id})";
+            instance.transform.position = WorldMapping.ToWorld(enemy.Position);
+
+            var view = instance.GetComponent<EnemyView>();
+            if (view == null)
+            {
+                view = instance.AddComponent<EnemyView>();
+            }
+
+            view.Initialize(_visuals, _camera);
+            view.ResetState();
             _views.Add(enemy.Id, view);
+        }
+
+        private void OnEnemyDamaged(EnemyDamaged e)
+        {
+            if (!_views.TryGetValue(e.EnemyId, out var view) || !_enemies.TryGet(e.EnemyId, out var enemy))
+            {
+                return;
+            }
+
+            view.SetHealth(enemy.HpFraction);
+            if (!e.IsDamageOverTime)
+            {
+                view.Flash();
+            }
         }
 
         private void OnEnemyRemoved(EnemyRemoved e)
@@ -100,10 +133,7 @@ namespace Game.Presentation.Battle
             if (_views.TryGetValue(id, out var view))
             {
                 _views.Remove(id);
-                if (view != null)
-                {
-                    UnityEngine.Object.Destroy(view.gameObject);
-                }
+                _pool.Release(view.gameObject);
             }
         }
     }

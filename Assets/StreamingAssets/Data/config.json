@@ -27,8 +27,20 @@
     "initialFocusBackOffset": 2.0,
     "boundsPadding": 2.0
   },
+  "combat": {
+    "maxDamageReduction": 0.9,
+    "projectileHitRadius": 0.15
+  },
+  "waves": {
+    "earlyCallExpPerSecond": 0.5
+  },
+  "towers": {
+    "maxLevel": 5
+  },
+  "gameSpeed": {
+    "steps": [1, 2, 3]
+  },
   "debug": {
-    "testEnemyId": "raider",
-    "testSpawnIntervalSeconds": 2.5
+    "testTowerId": "cannon"
   }
 }

@@ -27,3 +27,19 @@ MonoBehaviour:
     prefab: {fileID: 6266317549546538939, guid: 5767bc6a281fb964d9fe485f999a1dcf, type: 3}
   - id: board_base
     prefab: {fileID: 6857299213104711186, guid: 7990978961c61d94b9434e664700e524, type: 3}
+  - id: enemy_runner
+    prefab: {fileID: 6049403753838442658, guid: 14ad073168f2848468201d32c29d5f1b, type: 3}
+  - id: enemy_brute
+    prefab: {fileID: 3167748975155437183, guid: 30fff885d863d1049b24321884699b97, type: 3}
+  - id: tower_cannon_lv1
+    prefab: {fileID: 5344547927993600897, guid: 3636998cbebcff54483119334dd52825, type: 3}
+  - id: tower_cannon_lv2
+    prefab: {fileID: 1854654694689744097, guid: ec0a12972c65d664cb46237f9687056d, type: 3}
+  - id: tower_cannon_lv3
+    prefab: {fileID: 5710696834565906655, guid: 6127f6ed9d0a07c4e972a61fda2c47c2, type: 3}
+  - id: tower_cannon_lv4
+    prefab: {fileID: 3720626939009262934, guid: 423f1b1af508e75479bac7ede19f98b8, type: 3}
+  - id: tower_cannon_lv5
+    prefab: {fileID: 2806806557542305705, guid: f90eb26cae097034ba4f090f1d18b97a, type: 3}
+  - id: proj_cannonball
+    prefab: {fileID: 4064307370387504262, guid: 360dadb6e7a299f4eb210ffa43cf696c, type: 3}

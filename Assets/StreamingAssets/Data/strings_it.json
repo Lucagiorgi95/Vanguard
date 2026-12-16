@@ -2,13 +2,42 @@
   "formatVersion": 1,
   "language": "it",
   "strings": {
-    "menu.subtitle": "Prototipo - M1",
+    "menu.subtitle": "Prototipo - M2",
     "menu.play": "Battaglia di prova",
+
     "hud.baseHp": "Base: {0}/{1}",
+    "hud.wave": "Ondata {0}/{1}",
+    "hud.nextWaveIn": "Prossima ondata tra {0:0} s",
+    "hud.wavesSpawning": "Ondata in arrivo...",
+    "hud.lastWave": "Ultima ondata!",
+    "hud.callWave": "Chiama ondata (+{0} EXP)",
+    "hud.speed": "x{0}",
+    "hud.pause": "Pausa",
+    "hud.resume": "Riprendi",
+    "hud.paused": "IN PAUSA",
+    "hud.placeHint": "T: piazza una torre di prova  |  Clic su una torre: dettagli  |  Spazio: pausa",
+    "hud.placing": "Clic sinistro: piazza  |  Tasto destro / Esc: annulla",
+
     "battle.defeat": "La base è caduta!",
+    "battle.victory": "Vittoria!",
     "battle.restartHint": "Premi R per ricominciare",
     "battle.dataError": "Errore nei dati di gioco: controlla la console.",
+
+    "tower.panel.level": "Livello {0}",
+    "tower.panel.stats": "Danno {0:0}  |  Gittata {1:0.0}  |  Colpi/s {2:0.00}",
+    "tower.panel.priority": "Bersaglio: {0}",
+    "tower.priority.first": "Primo",
+    "tower.priority.last": "Ultimo",
+    "tower.priority.strongest": "Più forte",
+    "tower.priority.closest": "Più vicino",
+
+    "tower.cannon.name": "Cannone",
+    "tower.cannon.desc": "Spara palle di ferro che esplodono in una piccola area. Danno fisico: poco efficace contro le armature.",
+
     "enemy.raider.name": "Predone",
+    "enemy.runner.name": "Esploratore",
+    "enemy.brute.name": "Bruto corazzato",
+
     "chapter.ch1.name": "Capitolo 1 - La Marca di Confine",
     "map.ch1_m1.name": "Guado dei Salici"
   }

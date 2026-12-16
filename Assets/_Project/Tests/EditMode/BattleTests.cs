@@ -4,6 +4,7 @@ using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
 using Game.Core.Mathematics;
+using Game.Core.Randomness;
 using NUnit.Framework;
 
 namespace Game.Tests.Core
@@ -106,7 +107,7 @@ namespace Game.Tests.Core
             Assert.IsTrue(result.Succeeded, result.Report.ToString());
             _data = result.Data;
             _bus = new EventBus();
-            _session = new BattleSession(_data, _data.Maps["m1"], _bus);
+            _session = new BattleSession(_data, _data.Maps["m1"], _bus, new SeededRandom(1));
         }
 
         [Test]

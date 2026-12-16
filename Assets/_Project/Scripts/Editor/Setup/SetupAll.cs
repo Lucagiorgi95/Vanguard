@@ -14,6 +14,7 @@ namespace Game.EditorTools.Setup
         {
             ProjectSetup.SetupProject();
             PlaceholderArtSetup.Run();
+            BattleVisualsSetup.Run();
             SceneSetup.Run();
             AssetDatabase.SaveAssets();
             Debug.Log("[Setup] All setup steps completed.");

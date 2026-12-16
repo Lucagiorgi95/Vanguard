@@ -5,7 +5,7 @@ Costruisci un mazzo, sconfiggi i nemici per guadagnare EXP e a ogni level-up sce
 
 Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md).
 
-**Stato:** M1 completata. C'è una battaglia di prova: griglia, strada, nemici che arrivano alla base, HP della base, telecamera, dati JSON validati. Le torri arrivano con M2.
+**Stato:** M2 completata. La battaglia di prova ha 5 ondate da `waves.json` e 3 tipi di nemico. Con T piazzi un Cannone, che mira, spara proiettili con danno ad area e uccide i nemici. Ci sono numeri di danno, particelle, velocità x1/x2/x3 e pausa. EXP, carte e fusione arrivano con M3.
 
 ## Requisiti
 
@@ -46,9 +46,20 @@ Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md)
 | Tasto centrale + trascina | Sposta la telecamera |
 | Rotella | Zoom |
 | Q / E | Ruota la telecamera |
+| T | Piazza un Cannone di prova (di nuovo T per annullare) |
+| Clic sinistro | Piazza la torre; fuori dal piazzamento seleziona una torre |
+| Tasto destro / Esc | Annulla il piazzamento o la selezione |
+| Spazio | Pausa / riprendi |
 | R | Ricomincia la battaglia |
 
-Per ora (M1) un nemico di prova parte ogni 2,5 secondi e, senza torri, la base cade dopo circa un minuto. Le torri arrivano con M2.
+Nell'HUD:
+
+- **Chiama ondata (+N EXP)** fa partire subito l'ondata successiva. Dà 0,5 EXP per ogni secondo saltato, arrotondati per difetto; l'EXP si userà da M3.
+- **x1 / x2 / x3** cambia la velocità del gioco.
+- **Pausa** ferma la simulazione.
+- Il pannello in basso a sinistra mostra la torre selezionata. Il suo pulsante cambia il bersaglio: Primo, Ultimo, Più forte, Più vicino.
+
+Mentre piazzi una torre la simulazione è ferma (decisione D13). Il riquadro verde o rosso indica se la cella è valida e il cerchio mostra la gittata. In M2 le torri si piazzano a volontà con T; da M3 arriveranno dalle carte, e il bilanciamento vero si fa in M6.
 
 ### Se i dati hanno errori
 
@@ -71,8 +82,9 @@ Al Play, ogni problema nei JSON compare in console come `[Data] [file.json] …`
 |---|---|
 | *Tools → Setup → Run All* | Esegue tutti i passi qui sotto, in ordine. Si può ripetere senza rischi. |
 | *Tools → Setup → Project (M0)* | Crea cartelle e scene mancanti, configura Player e Build Settings, importa le risorse di TextMeshPro. Non sovrascrive scene già esistenti. |
-| *Tools → Setup → Placeholder Art (M1)* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`) e li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
-| *Tools → Setup → Scenes (M1)* | Aggiunge il pulsante al menu e prepara la scena Battle (telecamera, luce, bootstrap, HUD). Crea solo gli oggetti mancanti. |
+| *Tools → Setup → Placeholder Art* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`): tessere, nemici, i 5 livelli del Cannone, il proiettile. Li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
+| *Tools → Setup → Battle Visuals* | Crea i materiali degli overlay (barre della vita, gittata, cella di piazzamento) e le particelle di impatto e morte. Li collega a `Settings/BattleVisuals.asset`, dove si regolano anche durata del flash, numeri di danno e altri parametri estetici. |
+| *Tools → Setup → Scenes* | Aggiunge il pulsante al menu e prepara la scena Battle (telecamera, luce, bootstrap, HUD). Crea solo gli oggetti mancanti. L'HUD è generato: viene ricreato quando il suo layout cambia versione. |
 
 Le scene e i prefab si creano solo tramite questi script o dall'Editor, mai modificando a mano i file YAML.
 
@@ -92,6 +104,9 @@ La logica di gioco non cambia. Un ID senza prefab compare in gioco come un cubo 
 | `-startScene Battle` | Boot salta il menu e apre la scena indicata |
 | `-captureScreenshot C:\percorso\shot.png` | Salva uno screenshot dopo qualche secondo, poi chiude il gioco |
 | `-captureDelay 20` | Secondi prima dello screenshot (default 8) |
+| `-seed 42` | Seme del generatore casuale della battaglia (critici): stessa sequenza a ogni avvio |
+| `-devTowers "5,15;8,6,3"` | Piazza Cannoni di prova nelle celle `x,y` (con livello opzionale) e seleziona l'ultimo |
+| `-devCallWave 1` | Chiama subito la prima ondata |
 
 ## Build per Windows
 
@@ -114,8 +129,10 @@ Assets/
     Settings/              asset URP, azioni dell'Input System, ModelRegistry
     Prefabs/Placeholder/   modelli placeholder generati (primitive)
     Materials/Placeholder/ materiali URP a tinta unita generati
+    Materials/Overlay/     materiali unlit di barre della vita, gittata, piazzamento, particelle
+    Prefabs/Vfx/           particelle di impatto e morte generate
     Art/Kenney/            qui va il Kenney Tower Defense Kit (fase 2)
-  StreamingAssets/Data/    contenuti JSON: config, enemies, chapters, strings_it, ...
+  StreamingAssets/Data/    contenuti JSON: config, enemies, towers, waves, chapters, strings_it, ...
 docs/DESIGN.md             design, formule, decisioni
 tools/run-tests.ps1        test da riga di comando
 ```

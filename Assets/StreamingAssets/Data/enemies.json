@@ -10,6 +10,27 @@
       "speed": 1.5,
       "baseDamage": 1,
       "exp": 1
+    },
+    {
+      "id": "runner",
+      "nameKey": "enemy.runner.name",
+      "model": "enemy_runner",
+      "movement": "ground",
+      "maxHp": 18,
+      "speed": 2.6,
+      "baseDamage": 1,
+      "exp": 1
+    },
+    {
+      "id": "brute",
+      "nameKey": "enemy.brute.name",
+      "model": "enemy_brute",
+      "movement": "ground",
+      "maxHp": 90,
+      "speed": 0.9,
+      "baseDamage": 3,
+      "exp": 4,
+      "armor": 0.4
     }
   ]
 }

@@ -7,7 +7,8 @@ namespace Game.Tests
     /// <summary>
     /// A small, valid data set as editable JSON objects. Tests break one thing at a time
     /// (e.g. <c>data.Enemies["enemies"][0]["speed"] = 500</c>) and check the report.
-    /// Map "m1" is 6x6: spawn west [0,3], base east [5,3], straight road along y = 3.
+    /// Map "m1" is 6x6: spawn west [0,3], base east [5,3], straight road along y = 3, wave set "w1".
+    /// Tower "gun" has 2 levels (config.towers.maxLevel = 2), single target, no crit.
     /// </summary>
     public sealed class TestData
     {
@@ -46,23 +47,49 @@ namespace Game.Tests
                         'zoomMin': 5, 'zoomMax': 30, 'zoomStep': 2, 'zoomSmoothing': 10, 'initialZoom': 15,
                         'rotateSpeedDeg': 90, 'pitchDeg': 55, 'initialYawDeg': 0, 'boundsPadding': 2
                     },
-                    'debug': { 'testEnemyId': 'grunt', 'testSpawnIntervalSeconds': 1 }
+                    'combat': { 'maxDamageReduction': 0.9, 'projectileHitRadius': 0.1 },
+                    'waves': { 'earlyCallExpPerSecond': 1 },
+                    'towers': { 'maxLevel': 2 },
+                    'gameSpeed': { 'steps': [1, 2, 3] },
+                    'debug': { 'testTowerId': 'gun' }
                 }"),
                 Enemies = JObject.Parse(@"{
                     'formatVersion': 1,
                     'enemies': [
                         { 'id': 'grunt', 'nameKey': 'enemy.grunt', 'model': 'enemy_grunt', 'movement': 'ground',
-                          'maxHp': 10, 'speed': 2, 'baseDamage': 3, 'exp': 1 }
+                          'maxHp': 10, 'speed': 2, 'baseDamage': 3, 'exp': 1 },
+                        { 'id': 'tank', 'nameKey': 'enemy.tank', 'model': 'enemy_tank',
+                          'maxHp': 100, 'speed': 1, 'baseDamage': 1, 'exp': 5, 'armor': 0.5 }
                     ]
                 }"),
-                Towers = JObject.Parse("{ 'formatVersion': 1, 'towers': [] }"),
+                Towers = JObject.Parse(@"{
+                    'formatVersion': 1,
+                    'towers': [
+                        { 'id': 'gun', 'nameKey': 'tower.gun', 'descriptionKey': 'tower.gun.desc', 'tags': ['physical'],
+                          'levels': [
+                            { 'model': 'gun1', 'damage': 5, 'range': 2, 'fireInterval': 1,
+                              'projectileModel': 'bullet', 'projectileSpeed': 50 },
+                            { 'model': 'gun2', 'damage': 10, 'range': 2.5, 'fireInterval': 0.5,
+                              'projectileModel': 'bullet', 'projectileSpeed': 50 }
+                          ] }
+                    ]
+                }"),
                 Cards = JObject.Parse("{ 'formatVersion': 1, 'cards': [] }"),
-                Waves = JObject.Parse("{ 'formatVersion': 1, 'waveSets': [] }"),
+                Waves = JObject.Parse(@"{
+                    'formatVersion': 1,
+                    'waveSets': [
+                        { 'id': 'w1', 'firstWaveDelay': 30, 'timeBetweenWaves': 3, 'hpGrowthPerWave': 0.5,
+                          'waves': [
+                            { 'groups': [ { 'enemy': 'grunt', 'count': 2, 'interval': 1 } ] },
+                            { 'hpMultiplier': 2, 'groups': [ { 'enemy': 'grunt', 'count': 1, 'interval': 1, 'delay': 0.5 } ] }
+                          ] }
+                    ]
+                }"),
                 Chapters = JObject.Parse(@"{
                     'formatVersion': 1,
                     'chapters': [
                         { 'id': 'c1', 'nameKey': 'chapter.c1', 'maps': [
-                            { 'id': 'm1', 'nameKey': 'map.m1', 'width': 6, 'height': 6,
+                            { 'id': 'm1', 'nameKey': 'map.m1', 'width': 6, 'height': 6, 'waveSet': 'w1',
                               'spawns': [ { 'id': 'west', 'cell': [0, 3] } ],
                               'base': [5, 3],
                               'roads': [ [ [0, 3], [5, 3] ] ],
@@ -73,7 +100,7 @@ namespace Game.Tests
                 Strings = JObject.Parse(@"{
                     'formatVersion': 1,
                     'language': 'it',
-                    'strings': { 'enemy.grunt': 'Fante', 'chapter.c1': 'Capitolo', 'map.m1': 'Mappa', 'hud.hp': 'HP {0}/{1}' }
+                    'strings': { 'enemy.grunt': 'Fante', 'enemy.tank': 'Carro', 'tower.gun': 'Fucile', 'tower.gun.desc': 'Spara', 'chapter.c1': 'Capitolo', 'map.m1': 'Mappa', 'hud.hp': 'HP {0}/{1}' }
                 }"),
             };
         }

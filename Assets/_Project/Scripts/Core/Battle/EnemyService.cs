@@ -1,22 +1,40 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Mathematics;
 
 namespace Game.Core.Battle
 {
+    /// <summary>Per-spawn multipliers (wave scaling).</summary>
+    public readonly struct EnemyModifiers
+    {
+        public static EnemyModifiers None => new EnemyModifiers(1f, 1f);
+
+        public readonly float HpMultiplier;
+        public readonly float SpeedMultiplier;
+
+        public EnemyModifiers(float hpMultiplier, float speedMultiplier)
+        {
+            HpMultiplier = hpMultiplier;
+            SpeedMultiplier = speedMultiplier;
+        }
+    }
+
     /// <summary>Runtime state of one enemy. Views read it every frame; only EnemyService writes it.</summary>
     public sealed class Enemy
     {
-        internal Enemy(int id, EnemyDefinition definition, string spawnId, Route route)
+        internal Enemy(int id, EnemyDefinition definition, string spawnId, Route route, EnemyModifiers modifiers)
         {
             Id = id;
             Definition = definition;
             SpawnId = spawnId;
             Route = route;
-            MaxHp = definition.MaxHp;
-            Hp = definition.MaxHp;
+            MaxHp = definition.MaxHp * modifiers.HpMultiplier;
+            Hp = MaxHp;
+            BaseSpeed = definition.Speed * modifiers.SpeedMultiplier;
+            IsAlive = true;
             route.Sample(0f, out var position, out var direction);
             Position = position;
             Direction = direction;
@@ -34,10 +52,22 @@ namespace Game.Core.Battle
 
         public float Hp { get; internal set; }
 
+        /// <summary>Speed after wave scaling, before status effects (cells/s).</summary>
+        public float BaseSpeed { get; }
+
+        public float CurrentSpeed => BaseSpeed * Statuses.SpeedMultiplier;
+
+        /// <summary>False from the moment it dies or reaches the base; it leaves the lists at the end of the tick.</summary>
+        public bool IsAlive { get; internal set; }
+
+        public bool IsFlying => Definition.Movement == MovementType.Air;
+
+        public StatusEffects Statuses { get; } = new StatusEffects();
+
         /// <summary>Cells travelled along the route.</summary>
         public float Distance { get; private set; }
 
-        /// <summary>Cells left before the base: the "first"/"last" targeting priorities use it (M2).</summary>
+        /// <summary>Cells left before the base: used by the "first"/"last" target priorities.</summary>
         public float RemainingDistance => Route.TotalLength - Distance;
 
         public Vec2 Position { get; private set; }
@@ -45,10 +75,12 @@ namespace Game.Core.Battle
         /// <summary>Unit heading, for facing the model.</summary>
         public Vec2 Direction { get; private set; }
 
+        public float HpFraction => MaxHp > 0f ? Hp / MaxHp : 0f;
+
         /// <summary>Moves along the route. Returns true once the end (the base) is reached.</summary>
         internal bool Advance(float deltaTime)
         {
-            Distance += Definition.Speed * deltaTime;
+            Distance += CurrentSpeed * deltaTime;
             Route.Sample(Distance, out var position, out var direction);
             Position = position;
             Direction = direction;
@@ -56,24 +88,52 @@ namespace Game.Core.Battle
         }
     }
 
-    /// <summary>Spawns ground enemies, moves them along their route and damages the base on arrival.</summary>
+    /// <summary>
+    /// Owns every enemy: spawning, movement, damage, status effects, death and leaks.
+    /// Dead or leaked enemies are flagged immediately (IsAlive = false) and leave the lists
+    /// in <see cref="RemoveDead"/>, so nothing is removed while other systems iterate.
+    /// </summary>
     public sealed class EnemyService
     {
+        /// <summary>Source tower id for damage that no tower dealt directly (poison, burn).</summary>
+        public const int NoSourceTower = -1;
+
         private readonly IEventBus _bus;
         private readonly RouteService _routes;
         private readonly BaseHealth _base;
+        private readonly CombatConfig _combat;
         private readonly List<Enemy> _active = new List<Enemy>();
         private readonly Dictionary<int, Enemy> _byId = new Dictionary<int, Enemy>();
+        private readonly List<(Enemy Enemy, EnemyRemovalReason Reason)> _pendingRemoval = new List<(Enemy, EnemyRemovalReason)>();
         private int _nextId = 1;
 
-        public EnemyService(IEventBus bus, RouteService routes, BaseHealth baseHealth)
+        public EnemyService(IEventBus bus, RouteService routes, BaseHealth baseHealth, CombatConfig combat)
         {
             _bus = bus ?? throw new ArgumentNullException(nameof(bus));
             _routes = routes ?? throw new ArgumentNullException(nameof(routes));
             _base = baseHealth ?? throw new ArgumentNullException(nameof(baseHealth));
+            _combat = combat ?? throw new ArgumentNullException(nameof(combat));
         }
 
+        /// <summary>Every enemy still in the lists (check <see cref="Enemy.IsAlive"/> during a tick).</summary>
         public IReadOnlyList<Enemy> Active => _active;
+
+        public int AliveCount
+        {
+            get
+            {
+                var count = 0;
+                foreach (var enemy in _active)
+                {
+                    if (enemy.IsAlive)
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
+            }
+        }
 
         public bool TryGet(int id, out Enemy enemy)
         {
@@ -81,6 +141,11 @@ namespace Game.Core.Battle
         }
 
         public Enemy Spawn(EnemyDefinition definition, string spawnId)
+        {
+            return Spawn(definition, spawnId, EnemyModifiers.None);
+        }
+
+        public Enemy Spawn(EnemyDefinition definition, string spawnId, EnemyModifiers modifiers)
         {
             if (definition == null)
             {
@@ -92,46 +157,114 @@ namespace Game.Core.Battle
                 throw new InvalidOperationException($"No route for spawn '{spawnId}'.");
             }
 
-            var enemy = new Enemy(_nextId++, definition, spawnId, route);
+            var enemy = new Enemy(_nextId++, definition, spawnId, route, modifiers);
             _active.Add(enemy);
             _byId.Add(enemy.Id, enemy);
             _bus.Publish(new EnemySpawned { EnemyId = enemy.Id });
             return enemy;
         }
 
+        /// <summary>Damage over time, then movement; enemies reaching the base damage it.</summary>
         public void Tick(float deltaTime)
         {
-            // Backwards so enemies can be removed while iterating.
-            for (var i = _active.Count - 1; i >= 0; i--)
+            foreach (var enemy in _active)
             {
-                var enemy = _active[i];
-                if (!enemy.Advance(deltaTime))
+                if (!enemy.IsAlive)
+                {
+                    continue;
+                }
+
+                enemy.Statuses.Tick(deltaTime, out var poisonDamage, out var burnDamage);
+                ApplyDamage(enemy, poisonDamage, DamageType.Poison, false, NoSourceTower);
+                ApplyDamage(enemy, burnDamage, DamageType.Fire, false, NoSourceTower);
+                if (!enemy.IsAlive || !enemy.Advance(deltaTime))
                 {
                     continue;
                 }
 
                 var damage = enemy.Definition.BaseDamage;
+                enemy.IsAlive = false;
                 _bus.Publish(new EnemyReachedBase { EnemyId = enemy.Id, Damage = damage });
-                RemoveAt(i, EnemyRemovalReason.ReachedBase);
+                _pendingRemoval.Add((enemy, EnemyRemovalReason.ReachedBase));
                 _base.ApplyDamage(damage);
             }
+        }
+
+        /// <summary>
+        /// Applies mitigated damage. Returns the HP actually removed.
+        /// Killing blows publish <see cref="EnemyKilled"/> right away.
+        /// </summary>
+        public float ApplyDamage(Enemy enemy, float rawDamage, DamageType type, bool isCritical, int sourceTowerId)
+        {
+            if (enemy == null || !enemy.IsAlive || rawDamage <= 0f)
+            {
+                return 0f;
+            }
+
+            var definition = enemy.Definition;
+            var mitigated = DamageCalculator.Mitigate(
+                rawDamage, type, definition.Armor, enemy.Statuses.ArmorBreak, definition.MagicResist, _combat.MaxDamageReduction);
+            var dealt = Math.Min(mitigated, enemy.Hp);
+            enemy.Hp -= dealt;
+            _bus.Publish(new EnemyDamaged
+            {
+                EnemyId = enemy.Id,
+                Amount = mitigated,
+                Type = type,
+                IsCritical = isCritical,
+                IsDamageOverTime = sourceTowerId == NoSourceTower,
+                Position = enemy.Position,
+            });
+
+            if (enemy.Hp <= 0f)
+            {
+                enemy.Hp = 0f;
+                enemy.IsAlive = false;
+                _bus.Publish(new EnemyKilled
+                {
+                    EnemyId = enemy.Id,
+                    EnemyDefinitionId = definition.Id,
+                    Exp = definition.Exp,
+                    Position = enemy.Position,
+                    SourceTowerId = sourceTowerId,
+                });
+                _pendingRemoval.Add((enemy, EnemyRemovalReason.Killed));
+            }
+
+            return dealt;
+        }
+
+        /// <summary>Drops dead and leaked enemies from the lists and tells the views (EnemyRemoved).</summary>
+        public void RemoveDead()
+        {
+            if (_pendingRemoval.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var (enemy, reason) in _pendingRemoval)
+            {
+                _active.Remove(enemy);
+                _byId.Remove(enemy.Id);
+                _bus.Publish(new EnemyRemoved { EnemyId = enemy.Id, Reason = reason });
+            }
+
+            _pendingRemoval.Clear();
         }
 
         /// <summary>Removes every enemy (end of battle, restart).</summary>
         public void Clear()
         {
-            for (var i = _active.Count - 1; i >= 0; i--)
+            foreach (var enemy in _active)
             {
-                RemoveAt(i, EnemyRemovalReason.Cleared);
+                if (enemy.IsAlive)
+                {
+                    enemy.IsAlive = false;
+                    _pendingRemoval.Add((enemy, EnemyRemovalReason.Cleared));
+                }
             }
-        }
 
-        private void RemoveAt(int index, EnemyRemovalReason reason)
-        {
-            var enemy = _active[index];
-            _active.RemoveAt(index);
-            _byId.Remove(enemy.Id);
-            _bus.Publish(new EnemyRemoved { EnemyId = enemy.Id, Reason = reason });
+            RemoveDead();
         }
     }
 }
