@@ -41,6 +41,12 @@ namespace Game.UI
         private const string DefeatKey = "battle.defeat";
         private const string VictoryKey = "battle.victory";
         private const string RestartHintKey = "battle.restartHint";
+        private const string RewardsKey = "battle.rewards";
+        private const string FragmentsKey = "battle.fragments";
+        private const string FragmentEntryKey = "battle.fragmentEntry";
+        private const string StarsKey = "battle.stars";
+        private const string MenuKey = "battle.menu";
+        private const string RetryKey = "battle.retry";
 
         [SerializeField]
         private BattleBootstrap battle;
@@ -103,6 +109,24 @@ namespace Game.UI
         [SerializeField]
         private TMP_Text endHint;
 
+        [SerializeField]
+        private TMP_Text endStars;
+
+        [SerializeField]
+        private TMP_Text endRewards;
+
+        [SerializeField]
+        private Button menuButton;
+
+        [SerializeField]
+        private TMP_Text menuLabel;
+
+        [SerializeField]
+        private Button retryButton;
+
+        [SerializeField]
+        private TMP_Text retryLabel;
+
         private GameRoot _root;
         private IDisposable[] _subscriptions;
         private int _shownWave = -1;
@@ -126,12 +150,15 @@ namespace Game.UI
                 _root.Events.Subscribe<ExperienceChanged>(OnExperienceChanged),
                 _root.Events.Subscribe<CardReserveChanged>(e => ShowReserve(e.Reserve)),
                 _root.Events.Subscribe<BattleStarted>(e => ShowReserve(e.Session.Cards.Reserve)),
+                _root.Events.Subscribe<BattleRewardsGranted>(e => ShowRewards(e.Rewards)),
             };
 
             AddListener(callWaveButton, OnCallWaveClicked);
             AddListener(speedButton, OnSpeedClicked);
             AddListener(pauseButton, OnPauseClicked);
             AddListener(reserveButton, OnReserveClicked);
+            AddListener(menuButton, OnMenuClicked);
+            AddListener(retryButton, OnRetryClicked);
         }
 
         private void OnDisable()
@@ -150,6 +177,8 @@ namespace Game.UI
             RemoveListener(speedButton, OnSpeedClicked);
             RemoveListener(pauseButton, OnPauseClicked);
             RemoveListener(reserveButton, OnReserveClicked);
+            RemoveListener(menuButton, OnMenuClicked);
+            RemoveListener(retryButton, OnRetryClicked);
         }
 
         private void Update()
@@ -235,6 +264,22 @@ namespace Game.UI
             if (battle != null && battle.Session != null)
             {
                 battle.Session.Cards.TakeFromReserve(0);
+            }
+        }
+
+        private void OnMenuClicked()
+        {
+            if (battle != null)
+            {
+                battle.ReturnToMenu();
+            }
+        }
+
+        private void OnRetryClicked()
+        {
+            if (battle != null)
+            {
+                battle.Restart();
             }
         }
 
@@ -324,7 +369,35 @@ namespace Game.UI
             SetActive(endPanel, true);
             SetText(endTitle, e.Outcome == BattleOutcome.Victory ? VictoryKey : DefeatKey);
             SetText(endHint, RestartHintKey);
+            SetText(menuLabel, MenuKey);
+            SetText(retryLabel, RetryKey);
             SetActive(callWaveButton != null ? callWaveButton.gameObject : null, false);
+        }
+
+        private void ShowRewards(Game.Core.Collection.BattleRewards rewards)
+        {
+            if (endStars != null)
+            {
+                endStars.text = _root.Strings.Format(StarsKey, rewards.Stars);
+            }
+
+            if (endRewards == null)
+            {
+                return;
+            }
+
+            var text = new System.Text.StringBuilder(_root.Strings.Format(RewardsKey, rewards.Coins, _root.Profile.Coins));
+            if (rewards.Fragments.Count > 0)
+            {
+                text.Append('\n').Append(_root.Strings.Get(FragmentsKey));
+                foreach (var pair in rewards.Fragments)
+                {
+                    var name = _root.Data.Cards.TryGetValue(pair.Key, out var card) ? _root.Strings.Get(card.NameKey) : pair.Key;
+                    text.Append('\n').Append(_root.Strings.Format(FragmentEntryKey, name, pair.Value));
+                }
+            }
+
+            endRewards.text = text.ToString();
         }
 
         private void SetText(TMP_Text label, string key)

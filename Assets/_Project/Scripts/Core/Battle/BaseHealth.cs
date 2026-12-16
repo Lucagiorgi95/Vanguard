@@ -32,6 +32,24 @@ namespace Game.Core.Battle
             _bus.Publish(new BaseHealthChanged { Current = Current, Max = Max, Delta = 0 });
         }
 
+        /// <summary>Restores HP, never above the maximum (nothing once destroyed). Returns the HP actually restored.</summary>
+        public int Heal(int amount)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "Healing cannot be negative.");
+            }
+
+            var restored = IsDestroyed ? 0 : Math.Min(amount, Max - Current);
+            if (restored > 0)
+            {
+                Current += restored;
+                _bus.Publish(new BaseHealthChanged { Current = Current, Max = Max, Delta = restored });
+            }
+
+            return restored;
+        }
+
         /// <summary>Applies damage, clamped at 0. Returns the HP actually lost.</summary>
         public int ApplyDamage(int amount)
         {

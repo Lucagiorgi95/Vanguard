@@ -50,6 +50,9 @@ namespace Game.EditorTools.Setup
             { "Glider", new Color(0.22f, 0.66f, 0.60f) },
             { "GliderWing", new Color(0.86f, 0.84f, 0.70f) },
             { "Shadow", new Color(0.05f, 0.06f, 0.05f) },
+            { "Sun", new Color(1.00f, 0.62f, 0.16f) },
+            { "SunCore", new Color(1.00f, 0.92f, 0.55f) },
+            { "Marble", new Color(0.90f, 0.88f, 0.82f) },
         };
 
         private static ModelSpec[] CreateModels() => new[]
@@ -207,11 +210,31 @@ namespace Game.EditorTools.Setup
                 new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 1.15f, 0f), new Vector3(0.7f, 0.015f, 0.7f)),
                 new Part(PrimitiveType.Cube, "Gold", new Vector3(0f, 1.62f, 0f), new Vector3(0.14f, 0.14f, 0.14f), new Vector3(45f, 0f, 45f))),
 
+            // Sun beacon (Mega tower): a tall marble tower with gold rings and a glowing sun on a swivel.
+            // Twice the height of a level 5 tower, so it stands out on the board.
+            new ModelSpec("tower_sun_beacon",
+                new Part(PrimitiveType.Cylinder, "Marble", new Vector3(0f, 0.12f, 0f), new Vector3(0.9f, 0.12f, 0.9f)),
+                new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 0.26f, 0f), new Vector3(0.84f, 0.03f, 0.84f)),
+                new Part(PrimitiveType.Cylinder, "Marble", new Vector3(0f, 0.9f, 0f), new Vector3(0.46f, 0.62f, 0.46f)),
+                new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 1.2f, 0f), new Vector3(0.52f, 0.03f, 0.52f)),
+                new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 1.52f, 0f), new Vector3(0.6f, 0.04f, 0.6f)),
+                new Part(PrimitiveType.Cube, "Marble", new Vector3(0.24f, 1.62f, 0f), new Vector3(0.08f, 0.2f, 0.08f)),
+                new Part(PrimitiveType.Cube, "Marble", new Vector3(-0.24f, 1.62f, 0f), new Vector3(0.08f, 0.2f, 0.08f)),
+                new Part(PrimitiveType.Cube, "Marble", new Vector3(0f, 1.62f, 0.24f), new Vector3(0.08f, 0.2f, 0.08f)),
+                new Part(PrimitiveType.Cube, "Marble", new Vector3(0f, 1.62f, -0.24f), new Vector3(0.08f, 0.2f, 0.08f)),
+                new Part(PrimitiveType.Sphere, "Sun", new Vector3(0f, 1.95f, 0f), new Vector3(0.5f, 0.5f, 0.5f), default, Turret),
+                new Part(PrimitiveType.Sphere, "SunCore", new Vector3(0f, 1.95f, 0.16f), new Vector3(0.28f, 0.28f, 0.28f), default, Turret),
+                new Part(PrimitiveType.Cube, "Gold", new Vector3(0f, 1.95f, 0f), new Vector3(0.7f, 0.05f, 0.05f), new Vector3(0f, 0f, 45f), Turret),
+                new Part(PrimitiveType.Cube, "Gold", new Vector3(0f, 1.95f, 0f), new Vector3(0.7f, 0.05f, 0.05f), new Vector3(0f, 0f, -45f), Turret)),
+
             new ModelSpec("proj_arrow",
                 new Part(PrimitiveType.Cube, "Wood", Vector3.zero, new Vector3(0.035f, 0.035f, 0.34f)),
                 new Part(PrimitiveType.Cube, "Iron", new Vector3(0f, 0f, 0.18f), new Vector3(0.06f, 0.06f, 0.06f), new Vector3(0f, 0f, 45f))),
             new ModelSpec("proj_frost",
                 new Part(PrimitiveType.Cube, "Ice", Vector3.zero, new Vector3(0.15f, 0.15f, 0.15f), new Vector3(45f, 0f, 45f))),
+            new ModelSpec("proj_sunbolt",
+                new Part(PrimitiveType.Sphere, "Sun", Vector3.zero, new Vector3(0.26f, 0.26f, 0.26f)),
+                new Part(PrimitiveType.Sphere, "SunCore", new Vector3(0f, 0f, 0.06f), new Vector3(0.16f, 0.16f, 0.16f))),
         };
 
         /// <summary>Name of the child that TowerViewPresenter turns towards the target.</summary>

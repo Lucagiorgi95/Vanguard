@@ -356,6 +356,32 @@ namespace Game.Tests.Core
         }
 
         [Test]
+        public void AbilityAndMegaProblems_AreReported()
+        {
+            var data = TestData.Valid();
+            ((JObject)data.Cards["cards"][9]).Remove("ability"); // c_blast
+            data.Cards["cards"][8]["tower"] = "gun"; // c_mega on a normal tower
+            data.Cards["cards"][0]["tower"] = "big"; // c_gun on the Mega tower
+
+            var result = data.Load();
+            AssertHasError(result, DataFiles.Cards, "needs an 'ability' block");
+            AssertHasError(result, DataFiles.Cards, "is not a Mega tower");
+            AssertHasError(result, DataFiles.Cards, "use a Mega card");
+        }
+
+        [Test]
+        public void ProgressionConfigProblems_AreReported()
+        {
+            var data = TestData.Valid();
+            ((JArray)data.Config["collection"]["levelCosts"]).RemoveAt(0);
+            data.Config["rewards"]["starHpThresholds"] = JArray.Parse("[ 0.5, 0.2, 1 ]");
+
+            var result = data.Load();
+            AssertHasError(result, DataFiles.Config, "collection.levelCosts has 1 entries");
+            AssertHasError(result, DataFiles.Config, "ascending order");
+        }
+
+        [Test]
         public void StarterDeckProblems_AreReported()
         {
             var data = TestData.Valid();

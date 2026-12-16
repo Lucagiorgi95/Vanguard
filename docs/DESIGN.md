@@ -101,7 +101,7 @@ Regole dell'architettura:
 
 | # | Decisione | Motivo |
 |---|---|---|
-| D22 | Fino al deckbuilder (M5) il mazzo è `config.starterDeck`; `BattleSession` accetta già un mazzo esterno | Quando arriva il deckbuilder non cambia nulla nella battaglia |
+| D22 | Fino al deckbuilder (M5) il mazzo era `config.starterDeck`; `BattleSession` accetta un mazzo esterno (dal M5 il mazzo attivo del profilo) | Quando arriva il deckbuilder non cambia nulla nella battaglia |
 | D23 | La pausa durante scelta e piazzamento è una regola di `BattleSession` (Core), non della presentazione | È testabile, e nessuna vista può farla saltare per errore |
 | D24 | La sessione si iscrive al bus condiviso e va chiusa con `Dispose` all'uscita dalla scena | Il bus vive in `GameRoot` per tutta la partita: senza `Dispose` una battaglia vecchia riceverebbe ancora eventi |
 | D25 | `-devAutoPlay` gioca le carte da solo | Permette screenshot e prove automatiche di partite avanzate senza mouse |
@@ -115,6 +115,22 @@ Regole dell'architettura:
 | D28 | Le anse non possono toccare altre strade | Niente scorciatoie involontarie: una carta Percorso allunga sempre il tragitto o lo divide, mai lo accorcia |
 | D29 | Ramo dell'Incrocio a T deciso alla nascita del nemico (variante di percorso), non al bivio | Percorsi deterministici e precalcolati; nessuna decisione durante il movimento |
 | D30 | I volanti usano la stessa coppia spawn-base dei nemici di terra, in linea retta | Niente dati di mappa in più; la minaccia è chiara: la strada lunga non li rallenta |
+
+### Decisioni tecniche di M5
+
+| # | Decisione | Motivo |
+|---|---|---|
+| D31 | Abilità e Torre Mega sono carte di `cards.json` (`type: ability` / `mega`); un mazzo è una lista di ID di carte | Un solo formato per mazzi, collezione, livelli e frammenti |
+| D32 | I limiti del mazzo (`config.deck`) sono massimi, con almeno 1 Struttura | Con i contenuti di M5 non ci sono 8 Strutture; il mazzo resta valido mentre il contenuto cresce |
+| D33 | La Torre Mega è una torre con `mega: true` e un solo livello: niente fusione né salita di livello con le carte | È già forte; un solo modello chiaro da riconoscere |
+| D34 | Le abilità non escono mai tra le carte; si usano con i tasti 1-2 e hanno una ricarica in tempo di battaglia (scala con x2/x3, si ferma in pausa) | Sono la parte "attiva" del mazzo, sempre disponibili |
+| D35 | Potenza di una carta = 1 + `powerPerLevel` × (livello − 1); moltiplica il danno della torre, il bonus del Potenziamento, la forza dell'abilità. Le carte Percorso non hanno livelli | Una sola formula, facile da bilanciare in M6 |
+| D36 | Salvataggio JSON con `formatVersion` e migrazioni sul JSON grezzo (`SaveMigrations`), un passo per versione | Si può cambiare il formato senza perdere i salvataggi vecchi |
+| D37 | File rovinato: copia `save.corrupt-<data>.json` e profilo nuovo; file di una versione più nuova: lasciato intatto e sessione non salvata | Nessuna perdita di dati in nessun caso |
+| D38 | Scrittura atomica (file temporaneo + `File.Replace`) e `-savePath` per le prove automatiche | Un crash a metà scrittura non rovina il salvataggio; i test non toccano il salvataggio vero |
+| D39 | Al caricamento il profilo viene ripulito (carte sconosciute tolte, livelli limitati, almeno 1 mazzo) | Un salvataggio modificato a mano o di un'altra versione dei contenuti non blocca il gioco |
+| D40 | Se il mazzo attivo non è giocabile, la battaglia usa `starterDeck` con un avviso | Il gioco non si blocca mai per un mazzo sbagliato |
+| D41 | Il menu "Gioca" apre la prima mappa finché la selezione dei capitoli non arriva (M6) | Le stelle per mappa sono già salvate |
 
 ## 4. Dati (`Assets/StreamingAssets/Data/`)
 
@@ -144,8 +160,10 @@ Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un 
 - Campi obbligatori mancanti, campi sconosciuti e decimali in un campo intero.
 - ID vuoti o duplicati; gli ID delle mappe sono unici in tutti i capitoli.
 - Riferimenti rotti: `debug.testTowerId`, i nemici delle ondate, il `waveSet` di ogni mappa e gli spawn nominati dai gruppi devono esistere. Ogni `nameKey` e `descriptionKey` deve essere in `strings_it.json`.
-- Torri con un numero di livelli diverso da `config.towers.maxLevel`; ondate senza gruppi; gruppi con `count` < 1; effetti con magnitudo fuori range.
-- Carte: Struttura con torre inesistente, Potenziamento senza blocco `upgrade` o con valore fuori range (`critChance` al massimo 1), carte Percorso senza blocco `path`, con `span` pari o fuori range (1–9), `depth` fuori range (1–6; per l'Incrocio a T almeno 2). Blocchi non pertinenti (`upgrade` su una Struttura, `path` su un Potenziamento…). Mazzo iniziale vuoto, senza Strutture, con doppioni o con carte inesistenti.
+- Torri (non Mega) con un numero di livelli diverso da `config.towers.maxLevel`; ondate senza gruppi; gruppi con `count` < 1; effetti con magnitudo fuori range.
+- Carte: Struttura con torre inesistente, Potenziamento senza blocco `upgrade` o con valore fuori range (`critChance` al massimo 1), carte Percorso senza blocco `path`, con `span` pari o fuori range (1–9), `depth` fuori range (1–6; per l'Incrocio a T almeno 2). Blocchi non pertinenti (`upgrade` su una Struttura, `path` su un Potenziamento…). Mazzo iniziale vuoto, senza Strutture, con doppioni, con carte inesistenti o oltre i limiti di `config.deck`.
+- Abilità senza blocco `ability`, con ricarica sotto 1 s o con parametri mancanti per il loro tipo (raggio, danno, durata, cura). Carte Mega che non puntano a una torre `mega`, Strutture che puntano a una torre `mega`, torri Mega con più di un livello.
+- Configurazione: `collection.levelCosts` con `maxCardLevel` − 1 voci, `rewards.starHpThresholds` con 3 soglie crescenti tra 0 e 1, `megaGuaranteedLevel` ≥ `megaMinLevel`.
 - Valori fuori range.
   - I limiti stanno in `ValidationLimits`: non sono valori di bilanciamento, servono solo a intercettare refusi come una velocità 500 al posto di 5.0.
 - Geometria delle mappe: confini, spawn sul bordo, tratti non diagonali, ostacoli fuori dalla strada, collegamento spawn→base.
@@ -308,6 +326,48 @@ Una sola strada, che il giocatore rimodella (D11).
   - il modello vola a `flyerHeight` e la sua ombra (figlio `Shadow`) resta a terra;
   - i proiettili salgono verso di lui mentre si avvicinano.
 
+### Mazzi e collezione (M5)
+
+- **Mazzo:** lista di ID di carte (`DeckRules`). Limiti in `config.deck`: `maxStructures` 8 (almeno 1), `maxUpgrades` 4, `maxPaths` 3, `maxAbilities` 2, `maxMegas` 1, `maxDecks` 5. Niente doppioni.
+- **Profilo** (`PlayerProfile`): monete, livelli e frammenti per carta, mazzi, mazzo attivo, stelle migliori per mappa. Un profilo nuovo ha `collection.startingCoins` (300) monete e un mazzo con `starterDeck`.
+- **Livelli delle carte:** da 1 a `collection.maxCardLevel` (10). Il passaggio dal livello L a L+1 costa `collection.levelCosts[L-1]` (monete + frammenti della carta).
+- **Potenza:** 1 + `collection.powerPerLevel` (0,06) × (livello − 1).
+  - Strutture e Torre Mega: danno della torre × potenza (`UpgradeService.SetTowerPower`).
+  - Potenziamenti: bonus × potenza.
+  - Abilità: danno, bonus di Tamburi di Guerra e vita riparata × potenza.
+- **Ricompense** (`RewardCalculator`, `config.rewards`):
+  - stelle = soglie di `starHpThresholds` ([0; 0,5; 1]) raggiunte dalla vita rimasta alla base, in frazione del massimo; 0 in sconfitta;
+  - vittoria: `victoryCoins` (100) + `coinsPerStar` (30) × stelle, e `fragmentsPerVictory` (10) frammenti divisi tra `fragmentCards` (2) carte a caso del mazzo che hanno livelli;
+  - sconfitta: `defeatCoins` (25);
+  - si tengono le stelle migliori di ogni mappa.
+
+### Torre Mega (M5)
+
+- Al massimo una per mazzo; la torre ha `mega: true` e un solo livello.
+- Nelle offerte: dal livello di battaglia `cards.megaMinLevel` (8) con peso `cards.megaWeight`; da `cards.megaGuaranteedLevel` (10) occupa sempre uno dei 3 posti, finché non viene presa.
+- Si prende una sola volta per battaglia (`CardService.MegaTaken`). Si piazza come una Struttura, ma non si fonde e non sale di livello.
+- Contenuto M5: Faro Solare (fuoco, area, bruciatura, terra e aria).
+
+### Abilità attive (M5)
+
+- Le carte Abilità del mazzo occupano gli slot 1 e 2 (`AbilityService`). Non sono mai offerte al level-up.
+- Ogni abilità ha `cooldown` e `initialCooldown` (secondi di battaglia). Non si usano a battaglia finita né mentre una carta è in scelta o in piazzamento.
+
+  | Tipo | Effetto |
+  |---|---|
+  | `areaDamage` | Danno ed effetti ai nemici entro `radius` dal punto scelto (va puntata col mouse) |
+  | `nova` | Danno ed effetti a tutti i nemici dello strato `targets` |
+  | `towerBoost` | +`value` alla statistica `stat` di tutte le torri per `duration` secondi |
+  | `repairBase` | La base recupera `heal` punti vita, senza superare il massimo |
+
+- Contenuto M5: Meteora, Gelo Improvviso, Tamburi di Guerra, Riparazione.
+
+### Salvataggio (M5)
+
+- File `save.json` in `Application.persistentDataPath` (oppure `-savePath`), scritto dopo ogni modifica del profilo e a fine battaglia.
+- Formato: `formatVersion`, `coins`, `cardLevels`, `fragments`, `decks` (nome e carte), `activeDeck`, `mapStars`.
+- Versioni: vedi D36-D39. Le migrazioni vanno aggiunte a `SaveMigrations.All` e `SaveData.CurrentVersion` va alzato.
+
 ### Ritmo del gioco
 
 - `config.gameSpeed.steps` ([1, 2, 3]): il pulsante passa da una velocità alla successiva.
@@ -347,7 +407,7 @@ Una sola strada, che il giocatore rimodella (D11).
 | M2 | Torre, targeting, proiettili, danni, ondate da JSON, pooling | ✅ |
 | M3 | EXP, level-up, scelta tra 3 carte, fusione | ✅ |
 | M4 | Carte Percorso, ricalcolo del percorso, nemici aerei | ✅ |
-| M5 | Deckbuilder, collezione, salvataggio, Torre Mega, abilità attive | — |
+| M5 | Deckbuilder, collezione, salvataggio, Torre Mega, abilità attive | ✅ |
 | M6 | Contenuti e bilanciamento | — |
 | M7 | Rifinitura, Kenney kit, impostazioni, build `.exe` | — |
 | M8 | Eroi, modalità infinita (opzionale) | — |

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Game.Core.Battle;
+using Game.Core.Collection;
 using Game.Core.Data;
 using Game.Core.Grid;
 using Game.Core.Randomness;
@@ -16,6 +18,8 @@ namespace Game.Presentation.Battle
     /// Wires the Battle scene: builds the session for the chosen map, the views and the camera,
     /// owns the game clock (speed x1/x2/x3, pause) and forwards scaled frame time to the simulation.
     /// The simulation also waits while the player chooses or places a card (D13).
+    /// The battle uses the active deck of the profile and its card levels; at the end it grants the rewards
+    /// (coins, fragments, best stars) and saves the profile.
     /// </summary>
     public sealed class BattleBootstrap : MonoBehaviour
     {
@@ -24,11 +28,13 @@ namespace Game.Presentation.Battle
 
         private const string SeedArgument = "-seed";
 
-        // Dev helpers for automated checks: -devTowers "x,y[,level];x,y" places test towers, -devCallWave starts wave 1.
+        // Dev helpers for automated checks: -devTowers "x,y[,level[,towerId]];x,y" places towers (default: the debug
+        // test tower), -devCallWave starts wave 1. -devSpeed i: speed step i (0 = x1).
         private const string DevTowersArgument = "-devTowers";
         private const string DevCallWaveArgument = "-devCallWave";
         private const string DevAutoPlayArgument = "-devAutoPlay";
         private const string DevPathsArgument = "-devPaths";
+        private const string DevSpeedArgument = "-devSpeed";
 
         // Cells scanned around a candidate cell by the auto-player (roughly a tower's range).
         private const int DevAutoPlayReach = 2;
@@ -60,6 +66,7 @@ namespace Game.Presentation.Battle
         private GridView _gridView;
         private int _speedIndex;
         private bool _paused;
+        private IDisposable _endSubscription;
 
         public BattleSession Session => _session;
 
@@ -82,6 +89,22 @@ namespace Game.Presentation.Battle
         {
             _paused = !_paused;
             PublishClock();
+        }
+
+        /// <summary>Keys 1-2 and the HUD ability buttons.</summary>
+        public void BeginAbility(int slot)
+        {
+            _placement?.BeginAbility(slot);
+        }
+
+        public void ReturnToMenu()
+        {
+            SceneManager.LoadScene(SceneNames.MainMenu);
+        }
+
+        public void Restart()
+        {
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
         /// <summary>"Chiama ondata": starts the next wave now. Returns the bonus EXP or -1.</summary>
@@ -121,7 +144,9 @@ namespace Game.Presentation.Battle
             }
 
             var seed = ResolveSeed();
-            _session = new BattleSession(_root.Data, map, _root.Events, new SeededRandom(seed));
+            var random = new SeededRandom(seed);
+            _session = new BattleSession(_root.Data, map, _root.Events, random, ResolveDeck(), _root.Profile.Levels);
+            _endSubscription = _root.Events.Subscribe<BattleEnded>(e => GrantRewards(e.Outcome, map.Id, random));
             _input = new GameInputActions();
             _input.Enable();
 
@@ -134,7 +159,7 @@ namespace Game.Presentation.Battle
             _enemyViews = new EnemyViewPresenter(_session.Enemies, _session.Grid, _session.Paths, _root.Events, _pool, visuals, viewCamera, CreateChild("Enemies", world));
             _towerViews = new TowerViewPresenter(_root.Events, _pool, _session.Enemies, visuals, CreateChild("Towers", world));
             _projectileViews = new ProjectileViewPresenter(_root.Events, _pool, visuals, CreateChild("Projectiles", world));
-            _effects = new BattleEffectsPresenter(_root.Events, visuals, viewCamera, CreateChild("Effects", world));
+            _effects = new BattleEffectsPresenter(_root.Events, visuals, viewCamera, CreateChild("Effects", world), WorldMapping.ToWorld(_session.Routes.BaseCell));
             _placement = new PlacementController(
                 _session, _root.Events, _input, viewCamera, _pool, visuals, CreateChild("Placement", world));
 
@@ -155,8 +180,18 @@ namespace Game.Presentation.Battle
 
             if (_input.Restart.WasPressedThisFrame())
             {
-                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                Restart();
                 return;
+            }
+
+            if (_input.Ability1.WasPressedThisFrame())
+            {
+                BeginAbility(0);
+            }
+
+            if (_input.Ability2.WasPressedThisFrame())
+            {
+                BeginAbility(1);
             }
 
             if (_input.Pause.WasPressedThisFrame())
@@ -192,6 +227,7 @@ namespace Game.Presentation.Battle
 
         private void OnDestroy()
         {
+            _endSubscription?.Dispose();
             _placement?.Dispose();
             _gridView?.Dispose();
             _session?.Dispose();
@@ -201,6 +237,30 @@ namespace Game.Presentation.Battle
             _enemyViews?.Dispose();
             _pool?.Dispose();
             _input?.Dispose();
+        }
+
+        /// <summary>The profile's active deck, or the starter deck if it cannot be played.</summary>
+        private IReadOnlyList<CardDefinition> ResolveDeck()
+        {
+            var profile = _root.Profile;
+            var problems = profile.ProblemsOf(profile.ActiveDeck);
+            if (problems.Count == 0)
+            {
+                return profile.CardsOf(profile.ActiveDeck);
+            }
+
+            Debug.LogWarning($"[Battle] Deck '{profile.ActiveDeck.Name}' cannot be played ({problems[0]}): using the starter deck.");
+            return BattleSession.StarterDeck(_root.Data);
+        }
+
+        private void GrantRewards(BattleOutcome outcome, string mapId, IGameRandom random)
+        {
+            var rewards = RewardCalculator.Compute(
+                outcome, _session.Base.Current, _session.Base.Max, mapId, _session.Deck, _root.Data.Config.Rewards, random);
+            _root.Profile.ApplyRewards(rewards);
+            _root.SaveProfile();
+            _root.Events.Publish(new BattleRewardsGranted { Rewards = rewards });
+            Debug.Log($"[Battle] {outcome}: {rewards.Stars} stars, +{rewards.Coins} coins, {rewards.Fragments.Count} cards got fragments.");
         }
 
         private void ApplyDevArguments()
@@ -217,10 +277,11 @@ namespace Game.Presentation.Battle
                     }
 
                     var level = parts.Length > 2 && int.TryParse(parts[2], out var parsed) ? parsed : 1;
+                    var towerId = parts.Length > 3 ? parts[3].Trim() : _root.Data.Config.Debug.TestTowerId;
                     var cell = new GridCoord(x, y);
-                    if (_session.Build.CanPlace(cell) == Game.Core.Towers.PlacementResult.Ok)
+                    if (_root.Data.Towers.ContainsKey(towerId) && _session.Build.CanPlace(cell) == Game.Core.Towers.PlacementResult.Ok)
                     {
-                        last = _session.Build.Place(_root.Data.Config.Debug.TestTowerId, level, cell);
+                        last = _session.Build.Place(towerId, level, cell);
                     }
                 }
 
@@ -246,6 +307,11 @@ namespace Game.Presentation.Battle
             }
 
             _devAutoPlay = DevCommandLine.TryGetValue(DevAutoPlayArgument, out _);
+            if (DevCommandLine.TryGetValue(DevSpeedArgument, out var speedText) && int.TryParse(speedText, out var speedIndex))
+            {
+                _speedIndex = Mathf.Clamp(speedIndex, 0, _root.Data.Config.GameSpeed.Steps.Count - 1);
+                PublishClock();
+            }
 
             if (DevCommandLine.TryGetValue(DevCallWaveArgument, out _))
             {
@@ -254,13 +320,22 @@ namespace Game.Presentation.Battle
         }
 
         /// <summary>
-        /// Dev helper for unattended runs: takes the first card of every offer and plays Structure cards on
+        /// Dev helper for unattended runs: uses abilities as soon as they are ready (on the first enemy), takes the first card of every offer and plays Structure cards on
         /// an existing tower of the same type if possible, else on the free cell with the most road around it;
         /// Path cards go where they lengthen the road the most.
         /// </summary>
         private void TickDevAutoPlay()
         {
             var cards = _session.Cards;
+            var abilities = _session.Abilities;
+            for (var slot = 0; slot < abilities.Slots.Count; slot++)
+            {
+                if (abilities.CanUse(slot) && _session.Enemies.Active.Count > 0)
+                {
+                    _session.UseAbility(slot, _session.Enemies.Active[0].Position);
+                }
+            }
+
             if (cards.HasOffer)
             {
                 cards.Choose(0);

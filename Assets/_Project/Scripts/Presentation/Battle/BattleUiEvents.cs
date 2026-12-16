@@ -1,3 +1,4 @@
+using Game.Core.Collection;
 using Game.Core.Events;
 using Game.Core.Towers;
 
@@ -17,5 +18,11 @@ namespace Game.Presentation.Battle
     {
         public float Speed;
         public bool Paused;
+    }
+
+    /// <summary>The battle is over and its rewards were added to the profile (and saved).</summary>
+    public struct BattleRewardsGranted : IGameEvent
+    {
+        public BattleRewards Rewards;
     }
 }

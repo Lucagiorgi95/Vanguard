@@ -87,5 +87,18 @@ namespace Game.Presentation.Art
 
         [Tooltip("Name of the child that is kept on the ground under a flying enemy.")]
         public string flyerShadowName = "Shadow";
+
+        [Header("Abilities")]
+        [Tooltip("Scale of the burst on each enemy hit by an ability.")]
+        public float abilityHitVfxScale = 1.1f;
+
+        [Tooltip("Burst scale per cell of radius at the point of an area ability.")]
+        public float abilityAreaVfxScalePerCell = 1.6f;
+
+        public float abilityTextScale = 1.8f;
+        public float abilityTextHeight = 1.6f;
+        public Color healTextColor = new Color(0.4f, 1f, 0.5f);
+        public Color boostTextColor = new Color(1f, 0.6f, 0.3f);
+        public string boostText = "+";
     }
 }

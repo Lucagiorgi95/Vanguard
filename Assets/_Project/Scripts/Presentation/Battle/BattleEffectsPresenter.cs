@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Abilities;
 using Game.Core.Battle;
 using Game.Core.Combat;
+using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Towers;
 using Game.Presentation.Art;
@@ -14,7 +16,8 @@ namespace Game.Presentation.Battle
     /// <summary>
     /// Game-feel effects driven by combat events: floating damage numbers (pooled 3D TextMeshPro),
     /// impact and death particles (pooled ParticleSystems). Poison/burn ticks are summed per enemy
-    /// and shown periodically instead of one number per frame.
+    /// and shown periodically instead of one number per frame. Abilities get bursts on what they hit
+    /// (area: a large one at the chosen point), boosted towers an arrow, the base its healed HP.
     /// </summary>
     public sealed class BattleEffectsPresenter : IDisposable
     {
@@ -35,9 +38,11 @@ namespace Game.Presentation.Battle
         private readonly Dictionary<int, DotAccumulator> _dot = new Dictionary<int, DotAccumulator>();
         private readonly List<int> _dotFlushed = new List<int>();
         private readonly IDisposable[] _subscriptions;
+        private readonly Vector3 _basePosition;
 
-        public BattleEffectsPresenter(IEventBus bus, BattleVisuals visuals, Camera viewCamera, Transform root)
+        public BattleEffectsPresenter(IEventBus bus, BattleVisuals visuals, Camera viewCamera, Transform root, Vector3 basePosition)
         {
+            _basePosition = basePosition;
             _visuals = visuals;
             _camera = viewCamera;
             _root = root;
@@ -64,6 +69,7 @@ namespace Game.Presentation.Battle
                 bus.Subscribe<EnemyRemoved>(e => _dot.Remove(e.EnemyId)),
                 bus.Subscribe<ProjectileImpact>(OnProjectileImpact),
                 bus.Subscribe<TowerLevelChanged>(OnTowerLevelChanged),
+                bus.Subscribe<AbilityUsed>(OnAbilityUsed),
             };
         }
 
@@ -155,6 +161,43 @@ namespace Game.Presentation.Battle
             var position = WorldMapping.ToWorld(e.Position);
             position.y = e.InAir ? _visuals.flyerHeight : _visuals.projectileHeight;
             Play(_impactPool, position, scale);
+        }
+
+        private void OnAbilityUsed(AbilityUsed e)
+        {
+            var ability = e.Card.Ability;
+            switch (ability.Kind)
+            {
+                case AbilityKind.AreaDamage:
+                    Play(_impactPool, WorldMapping.ToWorld(e.Target) + Vector3.up * _visuals.projectileHeight,
+                        ability.Radius * _visuals.abilityAreaVfxScalePerCell);
+                    PlayOnEach(e.Positions, _visuals.abilityHitVfxScale);
+                    break;
+                case AbilityKind.Nova:
+                    PlayOnEach(e.Positions, _visuals.abilityHitVfxScale);
+                    break;
+                case AbilityKind.TowerBoost:
+                    foreach (var position in e.Positions)
+                    {
+                        var world = WorldMapping.ToWorld(position);
+                        Play(_impactPool, world + Vector3.up * _visuals.projectileHeight, _visuals.levelUpVfxScale);
+                        ShowText(_visuals.boostText, world + Vector3.up * _visuals.abilityTextHeight, _visuals.boostTextColor, _visuals.abilityTextScale);
+                    }
+
+                    break;
+                case AbilityKind.RepairBase:
+                    Play(_impactPool, _basePosition + Vector3.up * _visuals.projectileHeight, _visuals.levelUpVfxScale);
+                    ShowText("+" + e.Healed, _basePosition + Vector3.up * _visuals.abilityTextHeight, _visuals.healTextColor, _visuals.abilityTextScale);
+                    break;
+            }
+        }
+
+        private void PlayOnEach(IReadOnlyList<Game.Core.Mathematics.Vec2> positions, float scale)
+        {
+            foreach (var position in positions)
+            {
+                Play(_impactPool, WorldMapping.ToWorld(position) + Vector3.up * _visuals.projectileHeight, scale);
+            }
         }
 
         private void OnTowerLevelChanged(TowerLevelChanged e)

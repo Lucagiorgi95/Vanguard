@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Collection;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
@@ -79,6 +80,8 @@ namespace Game.Core.Cards
         private readonly UpgradeService _upgrades;
         private readonly BuildService _build;
         private readonly PathService _paths;
+        private readonly CardLevels _levels;
+        private readonly ExperienceService _experience;
         private readonly List<CardDefinition> _offer = new List<CardDefinition>();
         private readonly List<CardDefinition> _reserve = new List<CardDefinition>();
         private readonly List<CardDefinition> _candidates = new List<CardDefinition>();
@@ -91,7 +94,9 @@ namespace Game.Core.Cards
             IEventBus bus,
             UpgradeService upgrades,
             BuildService build,
-            PathService paths)
+            PathService paths,
+            CardLevels levels,
+            ExperienceService experience)
         {
             _data = data ?? throw new ArgumentNullException(nameof(data));
             _rules = data.Config.Cards;
@@ -101,6 +106,8 @@ namespace Game.Core.Cards
             _upgrades = upgrades ?? throw new ArgumentNullException(nameof(upgrades));
             _build = build ?? throw new ArgumentNullException(nameof(build));
             _paths = paths ?? throw new ArgumentNullException(nameof(paths));
+            _levels = levels ?? throw new ArgumentNullException(nameof(levels));
+            _experience = experience ?? throw new ArgumentNullException(nameof(experience));
             RerollsLeft = _rules.RerollsPerBattle;
             _levelUpSubscription = bus.Subscribe<LeveledUp>(_ => GrantPicks(1));
         }
@@ -126,6 +133,9 @@ namespace Game.Core.Cards
         public bool IsBlocking => HasOffer || PlacingCard != null;
 
         public bool CanStash => PlacingCard != null && _reserve.Count < _rules.ReserveSlots;
+
+        /// <summary>True once the deck's Mega card was chosen (it is offered at most once per battle).</summary>
+        public bool MegaTaken { get; private set; }
 
         public void GrantPicks(int count)
         {
@@ -166,11 +176,12 @@ namespace Game.Core.Cards
             switch (card.Type)
             {
                 case CardType.Upgrade:
-                    _upgrades.Apply(card);
+                    _upgrades.Apply(card, _levels.PowerOf(card.Id));
                     OpenNextOffer();
                     break;
                 default:
-                    SetPlacingCard(card); // Structure and Path cards wait to be placed.
+                    MegaTaken |= card.Type == CardType.Mega;
+                    SetPlacingCard(card); // Structure, Mega and Path cards wait to be placed.
                     break;
             }
 
@@ -180,7 +191,7 @@ namespace Game.Core.Cards
         /// <summary>What playing the waiting Structure card on <paramref name="cell"/> would do.</summary>
         public CardPlayResult CheckPlay(GridCoord cell)
         {
-            if (PlacingCard == null || PlacingCard.Type != CardType.Structure)
+            if (!PlacesTower(PlacingCard))
             {
                 return CardPlayResult.Invalid;
             }
@@ -270,6 +281,12 @@ namespace Game.Core.Cards
             return true;
         }
 
+        /// <summary>Structure and Mega cards place towers.</summary>
+        public static bool PlacesTower(CardDefinition card)
+        {
+            return card != null && (card.Type == CardType.Structure || card.Type == CardType.Mega);
+        }
+
         public bool CanUpgradeWithCard(Tower tower, CardDefinition card)
         {
             return _rules.CardMergeMode == CardMergeMode.PlaceOrUpgrade
@@ -314,33 +331,47 @@ namespace Game.Core.Cards
             });
         }
 
-        /// <summary>Weighted draw without replacement: no card appears twice in one offer.</summary>
+        /// <summary>
+        /// Weighted draw without replacement: no card appears twice in one offer.
+        /// From megaGuaranteedLevel the Mega card (if still available) is always part of the offer.
+        /// </summary>
         private void DrawOffer()
         {
             _offer.Clear();
             _candidates.Clear();
+            CardDefinition guaranteed = null;
             foreach (var card in _deck)
             {
-                // Zero-weight rarities are never offered.
-                if (IsOfferable(card) && _rules.RarityWeights.For(card.Rarity) > 0f)
+                if (!IsOfferable(card))
                 {
+                    continue;
+                }
+
+                if (card.Type == CardType.Mega && _experience.Level >= _rules.MegaGuaranteedLevel)
+                {
+                    guaranteed = card;
+                }
+                else if (WeightOf(card) > 0f)
+                {
+                    // Zero-weight rarities are never offered.
                     _candidates.Add(card);
                 }
             }
 
-            while (_offer.Count < _rules.OfferSize && _candidates.Count > 0)
+            var drawn = guaranteed == null ? _rules.OfferSize : _rules.OfferSize - 1;
+            while (_offer.Count < drawn && _candidates.Count > 0)
             {
                 var total = 0f;
                 foreach (var card in _candidates)
                 {
-                    total += _rules.RarityWeights.For(card.Rarity);
+                    total += WeightOf(card);
                 }
 
                 var roll = _random.NextFloat() * total;
                 var chosen = _candidates.Count - 1;
                 for (var i = 0; i < _candidates.Count; i++)
                 {
-                    roll -= _rules.RarityWeights.For(_candidates[i].Rarity);
+                    roll -= WeightOf(_candidates[i]);
                     if (roll < 0f)
                     {
                         chosen = i;
@@ -351,6 +382,21 @@ namespace Game.Core.Cards
                 _offer.Add(_candidates[chosen]);
                 _candidates.RemoveAt(chosen);
             }
+
+            if (guaranteed != null)
+            {
+                _offer.Insert(_random.Next(_offer.Count + 1), guaranteed);
+            }
+        }
+
+        private float WeightOf(CardDefinition card)
+        {
+            return card.Type == CardType.Mega ? _rules.MegaWeight : _rules.RarityWeights.For(card.Rarity);
+        }
+
+        private bool IsMegaOfferable(CardDefinition card)
+        {
+            return !MegaTaken && _experience.Level >= _rules.MegaMinLevel && _data.Towers.ContainsKey(card.Tower ?? string.Empty);
         }
 
         private bool IsOfferable(CardDefinition card)
@@ -360,7 +406,8 @@ namespace Game.Core.Cards
                 case CardType.Structure: return _data.Towers.ContainsKey(card.Tower);
                 case CardType.Upgrade: return _upgrades.CanTake(card);
                 case CardType.Path: return _paths.HasAnyPlacement(card); // Never offer a card that cannot be placed.
-                default: return false;
+                case CardType.Mega: return IsMegaOfferable(card);
+                default: return false; // Abilities are used with keys 1-2, never drawn.
             }
         }
     }

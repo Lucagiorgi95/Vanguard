@@ -48,3 +48,10 @@ MonoBehaviour:
   bridgeDeckHeight: 0.3
   bridgeClimbSpeed: 1.5
   flyerShadowName: Shadow
+  abilityHitVfxScale: 1.1
+  abilityAreaVfxScalePerCell: 1.6
+  abilityTextScale: 1.8
+  abilityTextHeight: 1.6
+  healTextColor: {r: 0.4, g: 1, b: 0.5, a: 1}
+  boostTextColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  boostText: +

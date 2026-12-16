@@ -28,6 +28,13 @@ namespace Game.EditorTools.Setup
         private static readonly Vector2 PlayButtonPosition = new Vector2(0f, -280f);
         private static readonly Color PlayButtonColor = new Color(0.93f, 0.76f, 0.30f);
         private static readonly Color PlayButtonTextColor = new Color(0.10f, 0.10f, 0.12f);
+        private const string DecksButtonName = "DecksButton";
+        private const string CoinsLabelName = "Coins";
+        private const string DeckLabelName = "ActiveDeck";
+        private const float MenuInfoFontSize = 30f;
+        private static readonly Vector2 DecksButtonPosition = new Vector2(0f, -400f);
+        private static readonly Vector2 MenuInfoSize = new Vector2(700f, 44f);
+        private static readonly Color DecksButtonColor = new Color(0.85f, 0.87f, 0.9f);
 
         // Battle camera and light.
         private const string CameraRigName = "CameraRig";
@@ -40,7 +47,7 @@ namespace Game.EditorTools.Setup
         private const string HudName = "HUD";
 
         // Child added to generated HUDs; bump the name when the layout changes so old HUDs get rebuilt.
-        private const string HudLayoutMarker = "_Layout_M3";
+        private const string HudLayoutMarker = "_Layout_M5b";
         private const float HudMargin = 30f;
         private const float InfoLineHeight = 52f;
         private const float BaseHpFontSize = 40f;
@@ -54,8 +61,15 @@ namespace Game.EditorTools.Setup
         private const float TextOutlineWidth = 0.2f;
         private const float EndTitleFontSize = 80f;
         private const float EndHintFontSize = 36f;
-        private const float EndTitleOffsetY = 50f;
-        private const float EndHintOffsetY = -50f;
+        private const float EndTitleOffsetY = 230f;
+        private const float EndStarsOffsetY = 140f;
+        private const float EndRewardsOffsetY = 0f;
+        private const float EndButtonsOffsetY = -170f;
+        private const float EndHintOffsetY = -260f;
+        private const float EndStarsFontSize = 44f;
+        private const float EndRewardsFontSize = 30f;
+        private static readonly Vector2 EndRewardsSize = new Vector2(1000f, 220f);
+        private static readonly Vector2 EndButtonSize = new Vector2(260f, 76f);
         private const float PanelPadding = 18f;
         private const float TowerLineHeight = 44f;
         private const float TowerNameFontSize = 34f;
@@ -78,6 +92,20 @@ namespace Game.EditorTools.Setup
         private static readonly Color NeutralColor = new Color(0.85f, 0.87f, 0.9f);
         private static readonly Color ButtonTextColor = new Color(0.10f, 0.10f, 0.12f);
         private static readonly Color SecondaryTextColor = new Color(0.75f, 0.78f, 0.82f);
+
+        // Ability bar (bottom centre).
+        private const int AbilityButtonCount = 2;
+        private const float AbilityNameFontSize = 26f;
+        private const float AbilityKeyFontSize = 22f;
+        private const float AbilityCooldownFontSize = 30f;
+        private const float AbilityFrameHeight = 8f;
+        private const float AbilityKeyPadding = 8f;
+        private static readonly Vector2 AbilityButtonSize = new Vector2(220f, 90f);
+        private static readonly Vector2 AbilityKeySize = new Vector2(60f, 30f);
+        private static readonly Vector2 AbilityCooldownSize = new Vector2(70f, 36f);
+        private static readonly Color AbilityButtonColor = new Color(0.95f, 0.55f, 0.45f);
+        private static readonly Color AbilityShadeColor = new Color(0f, 0f, 0f, 0.6f);
+        private static readonly Color AbilityCooldownTextColor = Color.white;
 
         // EXP bar and reserve.
         private const float ExpLabelOffsetY = 14f;
@@ -122,6 +150,7 @@ namespace Game.EditorTools.Setup
             }
 
             SetupMainMenu();
+            DeckBuilderSetup.Run();
             SetupBattle();
             Debug.Log("[Setup] Scenes completed.");
         }
@@ -156,17 +185,34 @@ namespace Game.EditorTools.Setup
                 label.fontSize = PlayButtonFontSize;
                 label.color = PlayButtonTextColor;
                 SetupUtility.SetString(label.gameObject.AddComponent<LocalizedText>(), "key", "menu.play");
-
-                // Explicit check: '??' bypasses Unity's overloaded null for destroyed/missing components.
-                var view = canvas.GetComponent<MainMenuView>();
-                if (view == null)
-                {
-                    view = canvas.gameObject.AddComponent<MainMenuView>();
-                }
-
-                SetupUtility.SetReference(view, "playButton", button.GetComponent<Button>());
             }
 
+            if (canvas.transform.Find(DecksButtonName) == null)
+            {
+                var center = new Vector2(0.5f, 0.5f);
+                var (decks, decksLabel) = CreateButton(canvas.transform, DecksButtonName, center, Vector2.zero, PlayButtonSize, DecksButtonColor);
+                Recenter(decks, DecksButtonPosition);
+                decksLabel.fontSize = PlayButtonFontSize;
+                SetupUtility.SetString(decksLabel.gameObject.AddComponent<LocalizedText>(), "key", "menu.decks");
+
+                var topRight = new Vector2(1f, 1f);
+                var coins = SetupUtility.CreateText(canvas.transform, CoinsLabelName, string.Empty, MenuInfoFontSize,
+                    TextAlignmentOptions.Right, topRight, topRight, new Vector2(-HudMargin, -HudMargin), MenuInfoSize);
+                coins.color = AccentColor;
+                SetupUtility.CreateText(canvas.transform, DeckLabelName, string.Empty, MenuInfoFontSize,
+                    TextAlignmentOptions.Right, topRight, topRight, new Vector2(-HudMargin, -HudMargin - MenuInfoSize.y), MenuInfoSize);
+            }
+
+            var menuView = canvas.GetComponent<MainMenuView>();
+            if (menuView == null)
+            {
+                menuView = canvas.gameObject.AddComponent<MainMenuView>();
+            }
+
+            SetupUtility.SetReference(menuView, "playButton", canvas.transform.Find(PlayButtonName).GetComponent<Button>());
+            SetupUtility.SetReference(menuView, "decksButton", canvas.transform.Find(DecksButtonName).GetComponent<Button>());
+            SetupUtility.SetReference(menuView, "coinsLabel", canvas.transform.Find(CoinsLabelName).GetComponent<TextMeshProUGUI>());
+            SetupUtility.SetReference(menuView, "deckLabel", canvas.transform.Find(DeckLabelName).GetComponent<TextMeshProUGUI>());
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -308,6 +354,7 @@ namespace Game.EditorTools.Setup
                 new Vector2(-HudMargin, HudMargin + ReserveOffsetY), ReserveButtonSize, NeutralColor);
             reserveLabel.fontSize = TowerTextFontSize;
 
+            CreateAbilityBar(root, bootstrap);
             CreateCardDraft(root, bootstrap);
 
             // End of battle overlay (victory or defeat).
@@ -324,6 +371,17 @@ namespace Game.EditorTools.Setup
                 TextAlignmentOptions.Center, center, center, new Vector2(0f, EndTitleOffsetY), EndTextSize);
             var endHint = SetupUtility.CreateText(panel.transform, "EndHint", string.Empty, EndHintFontSize,
                 TextAlignmentOptions.Center, center, center, new Vector2(0f, EndHintOffsetY), EndTextSize);
+            endHint.color = SecondaryTextColor;
+            var endStars = SetupUtility.CreateText(panel.transform, "EndStars", string.Empty, EndStarsFontSize,
+                TextAlignmentOptions.Center, center, center, new Vector2(0f, EndStarsOffsetY), EndTextSize);
+            endStars.color = AccentColor;
+            var endRewards = SetupUtility.CreateText(panel.transform, "EndRewards", string.Empty, EndRewardsFontSize,
+                TextAlignmentOptions.Top, center, center, new Vector2(0f, EndRewardsOffsetY), EndRewardsSize);
+            AddShadow(title, endStars);
+            var (menu, menuLabel) = CreateButton(panel.transform, "MenuButton", center, Vector2.zero, EndButtonSize, NeutralColor);
+            Recenter(menu, new Vector2(-(EndButtonSize.x + ButtonGap) * 0.5f, EndButtonsOffsetY));
+            var (retry, retryLabel) = CreateButton(panel.transform, "RetryButton", center, Vector2.zero, EndButtonSize, AccentColor);
+            Recenter(retry, new Vector2((EndButtonSize.x + ButtonGap) * 0.5f, EndButtonsOffsetY));
             panel.SetActive(false);
 
             var hud = canvasObject.AddComponent<BattleHud>();
@@ -342,11 +400,74 @@ namespace Game.EditorTools.Setup
             SetupUtility.SetReference(hud, "endPanel", panel);
             SetupUtility.SetReference(hud, "endTitle", title);
             SetupUtility.SetReference(hud, "endHint", endHint);
+            SetupUtility.SetReference(hud, "endStars", endStars);
+            SetupUtility.SetReference(hud, "endRewards", endRewards);
+            SetupUtility.SetReference(hud, "menuButton", menu);
+            SetupUtility.SetReference(hud, "menuLabel", menuLabel);
+            SetupUtility.SetReference(hud, "retryButton", retry);
+            SetupUtility.SetReference(hud, "retryLabel", retryLabel);
             SetupUtility.SetReference(hud, "levelLabel", level);
             SetupUtility.SetReference(hud, "expLabel", exp);
             SetupUtility.SetReference(hud, "expFill", expFill);
             SetupUtility.SetReference(hud, "reserveButton", reserve);
             SetupUtility.SetReference(hud, "reserveLabel", reserveLabel);
+        }
+
+        /// <summary>Ability buttons at the bottom centre: name, key, cooldown shade and seconds, aiming strip.</summary>
+        private static void CreateAbilityBar(Transform root, BattleBootstrap bootstrap)
+        {
+            var bar = root.gameObject.AddComponent<AbilityBar>();
+            SetupUtility.SetReference(bar, "battle", bootstrap);
+            var serialized = new SerializedObject(bar);
+            var buttons = serialized.FindProperty("buttons");
+            buttons.arraySize = AbilityButtonCount;
+            var bottom = new Vector2(0.5f, 0f);
+            for (var i = 0; i < AbilityButtonCount; i++)
+            {
+                var x = (i - (AbilityButtonCount - 1) * 0.5f) * (AbilityButtonSize.x + ButtonGap);
+                var (button, nameLabel) = CreateButton(root, $"Ability{i + 1}", bottom, Vector2.zero, AbilityButtonSize, AbilityButtonColor);
+                var rect = (RectTransform)button.transform;
+                rect.pivot = bottom;
+                rect.anchoredPosition = new Vector2(x, HudMargin + HintSize.y + ButtonGap); // Above the hint line.
+                nameLabel.fontSize = AbilityNameFontSize;
+
+                var shade = CreateImage(rect, "CooldownShade", Vector2.zero, Vector2.zero, Vector2.zero, AbilityShadeColor);
+                shade.anchorMin = Vector2.zero;
+                shade.anchorMax = new Vector2(1f, 0f);
+                shade.offsetMin = Vector2.zero;
+                shade.offsetMax = Vector2.zero;
+                shade.GetComponent<Image>().raycastTarget = false;
+                var topRight = new Vector2(1f, 1f);
+                var cooldown = SetupUtility.CreateText(rect, "Cooldown", string.Empty, AbilityCooldownFontSize,
+                    TextAlignmentOptions.TopRight, topRight, topRight, new Vector2(-AbilityKeyPadding, -AbilityKeyPadding), AbilityCooldownSize);
+                cooldown.color = AbilityCooldownTextColor;
+                AddShadow(cooldown);
+                var topLeft = new Vector2(0f, 1f);
+                var key = SetupUtility.CreateText(rect, "Key", string.Empty, AbilityKeyFontSize,
+                    TextAlignmentOptions.TopLeft, topLeft, topLeft, new Vector2(AbilityKeyPadding, -AbilityKeyPadding), AbilityKeySize);
+                key.color = ButtonTextColor;
+                var top = new Vector2(0.5f, 1f);
+                var frame = CreateImage(rect, "Aiming", top, Vector2.zero, new Vector2(AbilityButtonSize.x, AbilityFrameHeight), AccentColor);
+                frame.gameObject.SetActive(false);
+
+                var element = buttons.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("button").objectReferenceValue = button;
+                element.FindPropertyRelative("nameLabel").objectReferenceValue = nameLabel;
+                element.FindPropertyRelative("keyLabel").objectReferenceValue = key;
+                element.FindPropertyRelative("cooldownShade").objectReferenceValue = shade;
+                element.FindPropertyRelative("cooldownLabel").objectReferenceValue = cooldown;
+                element.FindPropertyRelative("aimingFrame").objectReferenceValue = frame.gameObject;
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Moves a button to the centre-pivot position <paramref name="position"/>.</summary>
+        internal static void Recenter(Button button, Vector2 position)
+        {
+            var rect = (RectTransform)button.transform;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
         }
 
         /// <summary>Level-up overlay: dimmed backdrop, title, three cards, reroll button.</summary>
@@ -388,7 +509,7 @@ namespace Game.EditorTools.Setup
             overlay.gameObject.SetActive(false);
         }
 
-        private static CardView CreateCard(Transform parent, string name, Vector2 position)
+        internal static CardView CreateCard(Transform parent, string name, Vector2 position)
         {
             var center = new Vector2(0.5f, 0.5f);
             var card = CreateImage(parent, name, center, position, CardSize, CardColor);
@@ -436,7 +557,7 @@ namespace Game.EditorTools.Setup
         }
 
         /// <summary>A plain uGUI Image anchored (and pivoted) at <paramref name="anchor"/>.</summary>
-        private static RectTransform CreateImage(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color color)
+        internal static RectTransform CreateImage(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
@@ -491,7 +612,7 @@ namespace Game.EditorTools.Setup
             SetupUtility.SetReference(info, "priorityLabel", priorityLabel);
         }
 
-        private static (Button Button, TextMeshProUGUI Label) CreateButton(
+        internal static (Button Button, TextMeshProUGUI Label) CreateButton(
             Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color color)
         {
             var go = TMP_DefaultControls.CreateButton(new TMP_DefaultControls.Resources());
@@ -512,7 +633,7 @@ namespace Game.EditorTools.Setup
             return (go.GetComponent<Button>(), label);
         }
 
-        private static void AddShadow(params TextMeshProUGUI[] labels)
+        internal static void AddShadow(params TextMeshProUGUI[] labels)
         {
             foreach (var label in labels)
             {
@@ -522,7 +643,7 @@ namespace Game.EditorTools.Setup
             }
         }
 
-        private static string ScenePath(string sceneName)
+        internal static string ScenePath(string sceneName)
         {
             return $"{ScenesFolder}/{sceneName}.unity";
         }

@@ -24,9 +24,13 @@ namespace Game.Presentation.Battle
     /// the loop goes on the side of the road the pointer is on.
     /// Otherwise: click a tower to select it; drag a tower onto an identical one to merge them;
     /// click elsewhere or right click / Esc clears the selection. Clicks over the UI are ignored.
+    /// Ability targeting (keys 1-2 on an ability that needs a point): a circle of its radius follows the pointer,
+    /// left click casts it there, right click / Esc cancels. The battle keeps running meanwhile.
     /// </summary>
     public sealed class PlacementController : IDisposable
     {
+        private const int NoAbility = -1;
+
         private readonly BattleSession _session;
         private readonly IEventBus _bus;
         private readonly GameInputActions _input;
@@ -46,6 +50,7 @@ namespace Game.Presentation.Battle
         private Tower _dragSource;
         private GridCoord _pressCell;
         private bool _dragging;
+        private int _targetingSlot = NoAbility;
 
         public PlacementController(
             BattleSession session,
@@ -72,6 +77,49 @@ namespace Game.Presentation.Battle
         }
 
         public bool IsPlacing => _card != null;
+
+        /// <summary>Ability slot being aimed, or -1.</summary>
+        public int TargetingAbility => _targetingSlot;
+
+        /// <summary>
+        /// Key 1-2 or HUD button: abilities without a target fire at once, the others start aiming
+        /// (pressing the same key again cancels). Ignored while a card is pending.
+        /// </summary>
+        public void BeginAbility(int slot)
+        {
+            if (_session.IsOver || _session.IsWaitingForPlayer || !_session.Abilities.CanUse(slot))
+            {
+                return;
+            }
+
+            if (_targetingSlot == slot)
+            {
+                CancelAbility();
+                return;
+            }
+
+            if (!_session.Abilities.Slots[slot].Definition.NeedsTarget)
+            {
+                CancelAbility();
+                _session.UseAbility(slot, default);
+                return;
+            }
+
+            ClearSelection();
+            CancelDrag();
+            _targetingSlot = slot;
+        }
+
+        public void CancelAbility()
+        {
+            if (_targetingSlot == NoAbility)
+            {
+                return;
+            }
+
+            _targetingSlot = NoAbility;
+            HideOverlays();
+        }
 
         public Tower Selected => _selected;
 
@@ -103,9 +151,18 @@ namespace Game.Presentation.Battle
                 return;
             }
 
+            if (_targetingSlot != NoAbility && (_card != null || _session.IsWaitingForPlayer))
+            {
+                CancelAbility(); // A card came up: placing it comes first.
+            }
+
             if (_card != null)
             {
                 TickPlacing();
+            }
+            else if (_targetingSlot != NoAbility)
+            {
+                TickTargeting();
             }
             else if (!_session.Cards.HasOffer)
             {
@@ -135,7 +192,7 @@ namespace Game.Presentation.Battle
 
             ClearSelection();
             CancelDrag();
-            if (card.Type != CardType.Structure)
+            if (!Game.Core.Cards.CardService.PlacesTower(card))
             {
                 return; // Path cards have no ghost model.
             }
@@ -148,6 +205,32 @@ namespace Game.Presentation.Battle
         private TowerDefinition TowerOf(CardDefinition card)
         {
             return _session.Data.Towers[card.Tower];
+        }
+
+        private void TickTargeting()
+        {
+            if (_input.Cancel.WasPressedThisFrame())
+            {
+                CancelAbility();
+                return;
+            }
+
+            if (!TryGetPointerCell(out _, out var hit))
+            {
+                _range.Hide();
+                return;
+            }
+
+            var ability = _session.Abilities.Slots[_targetingSlot].Definition;
+            _range.Show(hit, ability.Radius);
+            if (_input.Confirm.WasPressedThisFrame() && !IsPointerOverUi())
+            {
+                var target = new Vec2(hit.x / WorldMapping.CellSize, hit.z / WorldMapping.CellSize);
+                if (_session.UseAbility(_targetingSlot, target))
+                {
+                    CancelAbility();
+                }
+            }
         }
 
         private void TickPlacing()

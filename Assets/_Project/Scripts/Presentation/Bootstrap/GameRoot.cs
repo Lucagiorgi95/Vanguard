@@ -1,4 +1,5 @@
 using System.IO;
+using Game.Core.Collection;
 using Game.Core.Data;
 using Game.Core.Diagnostics;
 using Game.Core.Events;
@@ -9,13 +10,16 @@ using UnityEngine;
 namespace Game.Presentation.Bootstrap
 {
     /// <summary>
-    /// Long-lived services shared by every scene: game data, strings, event bus, logger.
+    /// Long-lived services shared by every scene: game data, strings, event bus, logger, player profile.
     /// Created by the Boot scene and kept with DontDestroyOnLoad. Any scene started directly
     /// in the Editor creates it on demand through <see cref="FindOrCreate"/>, so every scene can be played alone.
     /// </summary>
     public sealed class GameRoot : MonoBehaviour
     {
         private const string DataFolderName = "Data";
+        private const string DefaultDeckNameKey = "deck.defaultName";
+
+        private ProfileStore _store;
 
         public GameData Data { get; private set; }
 
@@ -27,8 +31,19 @@ namespace Game.Presentation.Bootstrap
 
         public IGameLogger Logger { get; private set; }
 
+        /// <summary>Coins, card levels, decks, stars. Null when the data is invalid. Call <see cref="SaveProfile"/> after a change.</summary>
+        public PlayerProfile Profile { get; private set; }
+
         /// <summary>True when the data loaded without errors and the game can run.</summary>
         public bool IsReady => Data != null && Report != null && !Report.HasErrors;
+
+        public void SaveProfile()
+        {
+            if (Profile != null)
+            {
+                _store.Save(Profile);
+            }
+        }
 
         public static GameRoot FindOrCreate()
         {
@@ -57,6 +72,11 @@ namespace Game.Presentation.Bootstrap
             Report = result.Report;
             Strings = new LocalizationService(Data?.Strings, Logger);
             LogReport(dataPath);
+            if (IsReady)
+            {
+                _store = new ProfileStore();
+                Profile = _store.Load(Data, Strings.Get(DefaultDeckNameKey));
+            }
         }
 
         private void LogReport(string dataPath)

@@ -35,6 +35,24 @@
       "path": { "kind": "junction", "span": 3, "depth": 2 } },
     { "id": "card_bridge", "nameKey": "card.bridge.name", "descriptionKey": "card.bridge.desc",
       "type": "path", "rarity": "rare",
-      "path": { "kind": "bridge", "span": 3, "depth": 3 } }
+      "path": { "kind": "bridge", "span": 3, "depth": 3 } },
+
+    { "id": "card_sun_beacon", "nameKey": "tower.sun_beacon.name", "descriptionKey": "tower.sun_beacon.desc",
+      "type": "mega", "rarity": "legendary", "tower": "sun_beacon" },
+
+    { "id": "ability_meteor", "nameKey": "ability.meteor.name", "descriptionKey": "ability.meteor.desc",
+      "type": "ability", "rarity": "rare",
+      "ability": { "kind": "areaDamage", "cooldown": 25, "radius": 1.6, "damage": 60, "damageType": "fire", "targets": "both",
+        "effects": [ { "type": "burn", "magnitude": 6, "duration": 3 } ] } },
+    { "id": "ability_frost_nova", "nameKey": "ability.frost_nova.name", "descriptionKey": "ability.frost_nova.desc",
+      "type": "ability", "rarity": "rare",
+      "ability": { "kind": "nova", "cooldown": 40, "initialCooldown": 10, "damage": 10, "damageType": "ice", "targets": "both",
+        "effects": [ { "type": "slow", "magnitude": 0.6, "duration": 4 } ] } },
+    { "id": "ability_war_drums", "nameKey": "ability.war_drums.name", "descriptionKey": "ability.war_drums.desc",
+      "type": "ability", "rarity": "common",
+      "ability": { "kind": "towerBoost", "cooldown": 35, "stat": "fireRate", "value": 0.5, "duration": 8 } },
+    { "id": "ability_mend", "nameKey": "ability.mend.name", "descriptionKey": "ability.mend.desc",
+      "type": "ability", "rarity": "common",
+      "ability": { "kind": "repairBase", "cooldown": 60, "initialCooldown": 20, "heal": 4 } }
   ]
 }

@@ -118,7 +118,7 @@ namespace Game.Tests.Core
         protected BattleSession Session { get; private set; }
 
         /// <param name="deck">Card ids of the deck; null = the starter deck of the test data.</param>
-        protected void CreateSession(System.Action<TestData> edit = null, string[] deck = null, int seed = 7)
+        protected void CreateSession(System.Action<TestData> edit = null, string[] deck = null, int seed = 7, Dictionary<string, int> levels = null)
         {
             var data = TestData.Valid();
             edit?.Invoke(data);
@@ -136,7 +136,8 @@ namespace Game.Tests.Core
                 }
             }
 
-            Session = new BattleSession(result.Data, result.Data.Maps["m1"], Bus, new SeededRandom(seed), cards);
+            var cardLevels = levels == null ? null : new Game.Core.Collection.CardLevels(levels, result.Data.Config.Collection);
+            Session = new BattleSession(result.Data, result.Data.Maps["m1"], Bus, new SeededRandom(seed), cards, cardLevels);
         }
 
         protected GameData Data { get; private set; }

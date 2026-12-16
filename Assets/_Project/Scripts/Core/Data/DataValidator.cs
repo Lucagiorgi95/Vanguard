@@ -51,6 +51,20 @@ namespace Game.Core.Data
         public const int MaxPathSpan = 9;
         public const int MaxPathDepth = 6;
         public const int MinJunctionDepth = 2;
+        public const int MaxBattleLevel = 1000;
+        public const int MaxDeckSlots = 50;
+        public const int MaxAbilitySlots = 4;
+        public const int MaxDecks = 20;
+        public const int MaxCardLevel = 50;
+        public const float MaxPowerPerLevel = 1f;
+        public const int MaxCoins = 10_000_000;
+        public const int StarCount = 3;
+        public const float MinAbilityCooldown = 1f;
+        public const float MaxAbilityTime = 600f;
+        public const float MinAbilityRadius = 0.5f;
+        public const float MaxAbilityRadius = 10f;
+        public const float MaxAbilityDamage = 100_000f;
+        public const int MaxAbilityHeal = 1000;
     }
 
     /// <summary>
@@ -153,6 +167,55 @@ namespace Game.Core.Data
             CheckRange(weights.Epic, 0f, ValidationLimits.MaxRarityWeight, "cards.rarityWeights.epic", file, report);
             CheckRange(weights.Legendary, 0f, ValidationLimits.MaxRarityWeight, "cards.rarityWeights.legendary", file, report);
 
+            CheckRange(cards.MegaMinLevel, 1, ValidationLimits.MaxBattleLevel, "cards.megaMinLevel", file, report);
+            CheckRange(cards.MegaGuaranteedLevel, cards.MegaMinLevel, ValidationLimits.MaxBattleLevel, "cards.megaGuaranteedLevel", file, report);
+            CheckRange(cards.MegaWeight, 0f, ValidationLimits.MaxRarityWeight, "cards.megaWeight", file, report);
+
+            var deck = config.Deck;
+            CheckRange(deck.MaxStructures, 1, ValidationLimits.MaxDeckSlots, "deck.maxStructures", file, report);
+            CheckRange(deck.MaxUpgrades, 0, ValidationLimits.MaxDeckSlots, "deck.maxUpgrades", file, report);
+            CheckRange(deck.MaxPaths, 0, ValidationLimits.MaxDeckSlots, "deck.maxPaths", file, report);
+            CheckRange(deck.MaxAbilities, 0, ValidationLimits.MaxAbilitySlots, "deck.maxAbilities", file, report);
+            CheckRange(deck.MaxMegas, 0, 1, "deck.maxMegas", file, report);
+            CheckRange(deck.MaxDecks, 1, ValidationLimits.MaxDecks, "deck.maxDecks", file, report);
+
+            var collection = config.Collection;
+            CheckRange(collection.MaxCardLevel, 1, ValidationLimits.MaxCardLevel, "collection.maxCardLevel", file, report);
+            CheckRange(collection.PowerPerLevel, 0f, ValidationLimits.MaxPowerPerLevel, "collection.powerPerLevel", file, report);
+            CheckRange(collection.StartingCoins, 0, ValidationLimits.MaxCoins, "collection.startingCoins", file, report);
+            if (collection.LevelCosts.Count != collection.MaxCardLevel - 1)
+            {
+                report.AddError(file, $"collection.levelCosts has {collection.LevelCosts.Count} entries; maxCardLevel {collection.MaxCardLevel} needs {collection.MaxCardLevel - 1}.");
+            }
+
+            for (var i = 0; i < collection.LevelCosts.Count; i++)
+            {
+                var cost = collection.LevelCosts[i];
+                CheckRange(cost?.Coins ?? -1, 0, ValidationLimits.MaxCoins, $"collection.levelCosts[{i}].coins", file, report);
+                CheckRange(cost?.Fragments ?? -1, 0, ValidationLimits.MaxCoins, $"collection.levelCosts[{i}].fragments", file, report);
+            }
+
+            var rewards = config.Rewards;
+            CheckRange(rewards.VictoryCoins, 0, ValidationLimits.MaxCoins, "rewards.victoryCoins", file, report);
+            CheckRange(rewards.CoinsPerStar, 0, ValidationLimits.MaxCoins, "rewards.coinsPerStar", file, report);
+            CheckRange(rewards.DefeatCoins, 0, ValidationLimits.MaxCoins, "rewards.defeatCoins", file, report);
+            CheckRange(rewards.FragmentsPerVictory, 0, ValidationLimits.MaxCoins, "rewards.fragmentsPerVictory", file, report);
+            CheckRange(rewards.FragmentCards, 1, ValidationLimits.MaxDeckSlots, "rewards.fragmentCards", file, report);
+            if (rewards.StarHpThresholds.Count != ValidationLimits.StarCount)
+            {
+                report.AddError(file, $"rewards.starHpThresholds needs {ValidationLimits.StarCount} values (1, 2 and 3 stars).");
+            }
+
+            for (var i = 0; i < rewards.StarHpThresholds.Count; i++)
+            {
+                var threshold = rewards.StarHpThresholds[i];
+                CheckRange(threshold, 0f, 1f, $"rewards.starHpThresholds[{i}]", file, report);
+                if (i > 0 && threshold < rewards.StarHpThresholds[i - 1])
+                {
+                    report.AddError(file, "rewards.starHpThresholds must be in ascending order.");
+                }
+            }
+
             ValidateStarterDeck(data, report);
 
             var debug = config.Debug;
@@ -164,37 +227,67 @@ namespace Game.Core.Data
 
         private static void ValidateStarterDeck(GameData data, ValidationReport report)
         {
-            const string file = DataFiles.Config;
-            var deck = data.Config.StarterDeck;
-            if (deck.Count == 0)
+            foreach (var problem in Collection.DeckRules.Validate(data.Config.StarterDeck, data))
             {
-                report.AddError(file, "starterDeck is empty.");
+                report.AddError(DataFiles.Config, $"starterDeck: {problem}.");
+            }
+        }
+
+        private static void ValidateMega(CardDefinition card, string label, GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Cards;
+            if (string.IsNullOrEmpty(card.Tower) || !data.Towers.TryGetValue(card.Tower, out var tower))
+            {
+                report.AddError(file, $"{label}: tower '{card.Tower}' does not exist in {DataFiles.Towers}.");
+            }
+            else if (!tower.Mega)
+            {
+                report.AddError(file, $"{label}: tower '{card.Tower}' is not a Mega tower.");
+            }
+
+            if (card.Upgrade != null || card.Path != null || card.Ability != null)
+            {
+                report.AddError(file, $"{label}: a Mega card only has a 'tower'.");
+            }
+        }
+
+        private static void ValidateAbility(CardDefinition card, string label, ValidationReport report)
+        {
+            const string file = DataFiles.Cards;
+            var ability = card.Ability;
+            if (ability == null)
+            {
+                report.AddError(file, $"{label}: an Ability card needs an 'ability' block.");
                 return;
             }
 
-            var seen = new HashSet<string>();
-            var structures = 0;
-            foreach (var id in deck)
+            if (!string.IsNullOrEmpty(card.Tower) || card.Upgrade != null || card.Path != null)
             {
-                if (!seen.Add(id ?? string.Empty))
-                {
-                    report.AddError(file, $"starterDeck lists card '{id}' twice.");
-                }
-
-                if (string.IsNullOrEmpty(id) || !data.Cards.TryGetValue(id, out var card))
-                {
-                    report.AddError(file, $"starterDeck: card '{id}' does not exist in {DataFiles.Cards}.");
-                }
-                else if (card != null && card.Type == CardType.Structure)
-                {
-                    structures++;
-                }
+                report.AddError(file, $"{label}: an Ability card only has an 'ability' block.");
             }
 
-            if (structures == 0)
+            CheckRange(ability.Cooldown, ValidationLimits.MinAbilityCooldown, ValidationLimits.MaxAbilityTime, $"{label}.ability.cooldown", file, report);
+            CheckRange(ability.InitialCooldown, 0f, ValidationLimits.MaxAbilityTime, $"{label}.ability.initialCooldown", file, report);
+            switch (ability.Kind)
             {
-                report.AddError(file, "starterDeck has no Structure card: the player could never place a tower.");
+                case AbilityKind.AreaDamage:
+                    CheckRange(ability.Radius, ValidationLimits.MinAbilityRadius, ValidationLimits.MaxAbilityRadius, $"{label}.ability.radius", file, report);
+                    CheckRange(ability.Damage, 0f, ValidationLimits.MaxAbilityDamage, $"{label}.ability.damage", file, report);
+                    break;
+                case AbilityKind.Nova:
+                    CheckRange(ability.Damage, 0f, ValidationLimits.MaxAbilityDamage, $"{label}.ability.damage", file, report);
+                    break;
+                case AbilityKind.TowerBoost:
+                    var max = ability.Stat == UpgradeStat.CritChance ? 1f : ValidationLimits.MaxUpgradeValue;
+                    CheckRange(ability.Value, float.Epsilon, max, $"{label}.ability.value", file, report);
+                    CheckRange(ability.Duration, float.Epsilon, ValidationLimits.MaxAbilityTime, $"{label}.ability.duration", file, report);
+                    break;
+                case AbilityKind.RepairBase:
+                    CheckRange(ability.Heal, 1, ValidationLimits.MaxAbilityHeal, $"{label}.ability.heal", file, report);
+                    break;
             }
+
+            ValidateEffects(ability.Effects, label, file, report);
         }
 
         private static void ValidateCards(GameData data, ValidationReport report)
@@ -216,12 +309,16 @@ namespace Game.Core.Data
                 switch (card.Type)
                 {
                     case CardType.Structure:
-                        if (string.IsNullOrEmpty(card.Tower) || !data.Towers.ContainsKey(card.Tower))
+                        if (string.IsNullOrEmpty(card.Tower) || !data.Towers.TryGetValue(card.Tower, out var structureTower))
                         {
                             report.AddError(file, $"{label}: tower '{card.Tower}' does not exist in {DataFiles.Towers}.");
                         }
+                        else if (structureTower.Mega)
+                        {
+                            report.AddError(file, $"{label}: tower '{card.Tower}' is a Mega tower: use a Mega card.");
+                        }
 
-                        if (card.Upgrade != null || card.Path != null)
+                        if (card.Upgrade != null || card.Path != null || card.Ability != null)
                         {
                             report.AddError(file, $"{label}: a Structure card cannot have an 'upgrade' or a 'path'.");
                         }
@@ -232,6 +329,12 @@ namespace Game.Core.Data
                         break;
                     case CardType.Path:
                         ValidatePath(card, label, report);
+                        break;
+                    case CardType.Ability:
+                        ValidateAbility(card, label, report);
+                        break;
+                    case CardType.Mega:
+                        ValidateMega(card, label, data, report);
                         break;
                     default:
                         report.AddError(file, $"{label}: unknown type '{card.Type}'.");
@@ -311,9 +414,10 @@ namespace Game.Core.Data
                 var label = $"tower '{tower.Id}'";
                 CheckStringKey(tower.NameKey, label, file, data, report);
                 CheckStringKey(tower.DescriptionKey, $"{label} description", file, data, report);
-                if (tower.Levels.Count != maxLevel)
+                var requiredLevels = tower.Mega ? 1 : maxLevel;
+                if (tower.Levels.Count != requiredLevels)
                 {
-                    report.AddError(file, $"{label} defines {tower.Levels.Count} levels; config.towers.maxLevel requires {maxLevel}.");
+                    report.AddError(file, $"{label} defines {tower.Levels.Count} levels; it needs {requiredLevels} (config.towers.maxLevel; Mega towers: 1).");
                 }
 
                 for (var i = 0; i < tower.Levels.Count; i++)

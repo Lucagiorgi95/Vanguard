@@ -38,6 +38,10 @@ namespace Game.Presentation.Input
             Cancel.AddBinding("<Keyboard>/escape");
             Pause = new InputAction("Pause", InputActionType.Button, "<Keyboard>/space");
             Restart = new InputAction("Restart", InputActionType.Button, "<Keyboard>/r");
+            Ability1 = new InputAction("Ability1", InputActionType.Button, "<Keyboard>/1");
+            Ability1.AddBinding("<Keyboard>/numpad1");
+            Ability2 = new InputAction("Ability2", InputActionType.Button, "<Keyboard>/2");
+            Ability2.AddBinding("<Keyboard>/numpad2");
         }
 
         /// <summary>WASD / arrow keys: camera pan.</summary>
@@ -68,6 +72,12 @@ namespace Game.Presentation.Input
         /// <summary>R: restart the battle (prototype helper).</summary>
         public InputAction Restart { get; }
 
+        /// <summary>1: first ability of the deck.</summary>
+        public InputAction Ability1 { get; }
+
+        /// <summary>2: second ability of the deck.</summary>
+        public InputAction Ability2 { get; }
+
         public void Enable()
         {
             foreach (var action in All())
@@ -94,7 +104,7 @@ namespace Game.Presentation.Input
 
         private InputAction[] All()
         {
-            return new[] { Pan, Rotate, Zoom, DragPan, PointerDelta, PointerPosition, Confirm, Cancel, Pause, Restart };
+            return new[] { Pan, Rotate, Zoom, DragPan, PointerDelta, PointerPosition, Confirm, Cancel, Pause, Restart, Ability1, Ability2 };
         }
     }
 }

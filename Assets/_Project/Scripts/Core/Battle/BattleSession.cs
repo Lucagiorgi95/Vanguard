@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Abilities;
 using Game.Core.Cards;
+using Game.Core.Collection;
 using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
+using Game.Core.Mathematics;
 using Game.Core.Paths;
 using Game.Core.Progression;
 using Game.Core.Randomness;
@@ -24,8 +27,15 @@ namespace Game.Core.Battle
     {
         private readonly GameData _data;
 
-        /// <param name="deck">Cards drawn at level-up; null = config.starterDeck.</param>
-        public BattleSession(GameData data, MapDefinition map, IEventBus bus, IGameRandom random, IReadOnlyList<CardDefinition> deck = null)
+        /// <param name="deck">The battle deck (level-up cards, abilities, Mega); null = config.starterDeck.</param>
+        /// <param name="levels">Permanent card levels; null = every card at level 1.</param>
+        public BattleSession(
+            GameData data,
+            MapDefinition map,
+            IEventBus bus,
+            IGameRandom random,
+            IReadOnlyList<CardDefinition> deck = null,
+            CardLevels levels = null)
         {
             _data = data ?? throw new ArgumentNullException(nameof(data));
             Map = map ?? throw new ArgumentNullException(nameof(map));
@@ -53,7 +63,18 @@ namespace Game.Core.Battle
             Combat = new CombatService(bus, Enemies, Build, data.Config.Combat, random);
             Waves = new WaveService(waveSet, map.Spawns, data, Enemies, bus);
             Experience = new ExperienceService(data.Config.Experience, bus);
-            Cards = new CardService(data, deck ?? StarterDeck(data), random, bus, Upgrades, Build, Paths);
+            Deck = deck ?? StarterDeck(data);
+            Levels = levels ?? new CardLevels(null, data.Config.Collection);
+            foreach (var card in Deck)
+            {
+                if (CardService.PlacesTower(card) && card.Tower != null)
+                {
+                    Upgrades.SetTowerPower(card.Tower, Levels.PowerOf(card.Id));
+                }
+            }
+
+            Cards = new CardService(data, Deck, random, bus, Upgrades, Build, Paths, Levels, Experience);
+            Abilities = new AbilityService(Deck, Levels, Enemies, Upgrades, Build, Base, bus);
         }
 
         public GameData Data => _data;
@@ -83,6 +104,12 @@ namespace Game.Core.Battle
         public ExperienceService Experience { get; }
 
         public CardService Cards { get; }
+
+        public AbilityService Abilities { get; }
+
+        public IReadOnlyList<CardDefinition> Deck { get; }
+
+        public CardLevels Levels { get; }
 
         public CombatService Combat { get; }
 
@@ -121,10 +148,18 @@ namespace Game.Core.Battle
 
             ElapsedTime += deltaTime;
             Waves.Tick(deltaTime);
+            Abilities.Tick(deltaTime);
+            Upgrades.Tick(deltaTime);
             Enemies.Tick(deltaTime);
             Combat.Tick(deltaTime);
             Enemies.RemoveDead();
             CheckOutcome();
+        }
+
+        /// <summary>Uses ability <paramref name="slot"/> (0 = key 1). Not while a card is pending or after the end.</summary>
+        public bool UseAbility(int slot, Vec2 target)
+        {
+            return !IsOver && !IsWaitingForPlayer && Abilities.Use(slot, target);
         }
 
         public Enemy SpawnEnemy(string enemyId, string spawnId)
@@ -143,7 +178,7 @@ namespace Game.Core.Battle
             Cards.Dispose();
         }
 
-        private static List<CardDefinition> StarterDeck(GameData data)
+        public static List<CardDefinition> StarterDeck(GameData data)
         {
             var deck = new List<CardDefinition>();
             foreach (var id in data.Config.StarterDeck)

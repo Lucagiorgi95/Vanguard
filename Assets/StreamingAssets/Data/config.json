@@ -48,15 +48,50 @@
     "rerollsPerBattle": 3,
     "reserveSlots": 1,
     "cardMergeMode": "placeOrUpgrade",
-    "rarityWeights": { "common": 60, "rare": 28, "epic": 10, "legendary": 2 }
+    "rarityWeights": { "common": 60, "rare": 28, "epic": 10, "legendary": 2 },
+    "megaMinLevel": 8,
+    "megaGuaranteedLevel": 10,
+    "megaWeight": 15
   },
   "starterDeck": [
     "card_cannon", "card_archers", "card_frost",
-    "card_black_powder", "card_lookout_lenses", "card_drill", "card_frostbite", "card_keen_eye", "card_shrapnel",
-    "card_detour",
-    "card_junction",
-    "card_bridge"
+    "card_black_powder", "card_lookout_lenses", "card_drill", "card_frostbite",
+    "card_detour", "card_junction", "card_bridge",
+    "ability_meteor", "ability_frost_nova",
+    "card_sun_beacon"
   ],
+  "deck": {
+    "maxStructures": 8,
+    "maxUpgrades": 4,
+    "maxPaths": 3,
+    "maxAbilities": 2,
+    "maxMegas": 1,
+    "maxDecks": 5
+  },
+  "collection": {
+    "maxCardLevel": 10,
+    "powerPerLevel": 0.06,
+    "startingCoins": 300,
+    "levelCosts": [
+      { "coins": 50, "fragments": 0 },
+      { "coins": 100, "fragments": 4 },
+      { "coins": 160, "fragments": 8 },
+      { "coins": 240, "fragments": 12 },
+      { "coins": 340, "fragments": 18 },
+      { "coins": 460, "fragments": 26 },
+      { "coins": 600, "fragments": 36 },
+      { "coins": 780, "fragments": 48 },
+      { "coins": 1000, "fragments": 64 }
+    ]
+  },
+  "rewards": {
+    "victoryCoins": 100,
+    "coinsPerStar": 30,
+    "defeatCoins": 25,
+    "fragmentsPerVictory": 10,
+    "fragmentCards": 2,
+    "starHpThresholds": [0.0, 0.5, 1.0]
+  },
   "gameSpeed": {
     "steps": [1, 2, 3]
   },

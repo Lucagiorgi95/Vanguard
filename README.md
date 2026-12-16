@@ -5,13 +5,13 @@ Costruisci un mazzo, sconfiggi i nemici per guadagnare EXP e a ogni level-up sce
 
 Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md).
 
-**Stato:** M4 completata. Nella battaglia di prova i nemici danno EXP e a ogni livello scegli 1 carta tra 3:
+**Stato:** M5 completata. Dal menu scegli **Mazzi e collezione** per comporre i mazzi e migliorare le carte, poi **Gioca**. In battaglia i nemici danno EXP e a ogni livello scegli 1 carta tra 3:
 
 - **Struttura:** piazza una torre (Cannone, Arcieri o Obelisco del Gelo) oppure alza di un livello una torre dello stesso tipo;
 - **Potenziamento:** migliora le torri fino a fine battaglia;
 - **Percorso:** cambia la strada (Deviazione, Incrocio a T, Ponte), e i nemici già in marcia ricalcolano il tragitto.
 
-Trascinando una torre su una uguale le fondi nel livello successivo, fino al 5. Dall'ondata 3 arrivano i Planatori, nemici volanti che ignorano la strada: li colpiscono solo gli Arcieri. Deckbuilder, salvataggi, Mega Torre e abilità arrivano con M5.
+Trascinando una torre su una uguale le fondi nel livello successivo, fino al 5. Dall'ondata 3 arrivano i Planatori, nemici volanti che ignorano la strada: li colpiscono solo gli Arcieri. Il mazzo ha anche 2 abilità attive (tasti 1 e 2) e la Torre Mega, che può uscire dal livello 8. A fine battaglia guadagni stelle, monete e frammenti, salvati su disco.
 
 ## Requisiti
 
@@ -40,7 +40,7 @@ Trascinando una torre su una uguale le fondi nel livello successivo, fino al 5. 
 
 1. Apri la scena `Assets/_Project/Scenes/Boot.unity` e premi **Play**.
    - Boot carica e valida i dati JSON, poi apre il menu principale.
-2. Premi **Battaglia di prova**.
+2. Premi **Gioca** (battaglia con il mazzo attivo) oppure **Mazzi e collezione**.
    - In alternativa, apri direttamente `Battle.unity` e premi Play: ogni scena funziona anche da sola.
 
 ### Comandi in battaglia
@@ -56,6 +56,7 @@ Trascinando una torre su una uguale le fondi nel livello successivo, fino al 5. 
 | Trascina una torre su una uguale | Fusione: resta una torre del livello successivo |
 | Tasto destro / Esc | Durante il piazzamento: la carta va in riserva. Altrimenti: annulla la selezione |
 | Spazio | Pausa / riprendi |
+| 1 / 2 | Usa la prima / seconda abilità del mazzo. Meteora va puntata: clic sinistro per lanciarla, tasto destro o Esc per annullare |
 | R | Ricomincia la battaglia |
 
 Nell'HUD:
@@ -66,6 +67,8 @@ Nell'HUD:
 - **x1 / x2 / x3** cambia la velocità del gioco.
 - **Pausa** ferma la simulazione.
 - Il pannello in basso a sinistra mostra la torre selezionata. Il suo pulsante cambia il bersaglio: Primo, Ultimo, Più forte, Più vicino.
+- **Abilità** (in basso al centro): nome, tasto e secondi di ricarica. Non si usano mentre scegli o piazzi una carta.
+- **Fine battaglia:** stelle (in base alla vita rimasta alla base), monete e frammenti guadagnati, con i pulsanti Menu e Riprova.
 
 ### Carte
 
@@ -87,7 +90,23 @@ Nell'HUD:
   - **Ponte:** un'ansa a 3 caselle di distanza (strada più lunga di 6) che può passare sopra le rocce e scavalcare altre strade.
   - Una carta Percorso viene offerta solo se sulla mappa c'è un posto valido per giocarla.
 
-Il mazzo per ora è fisso (`starterDeck` in `config.json`): 3 Strutture, 6 Potenziamenti e 3 Percorsi. Il deckbuilder arriva con M5, il bilanciamento con M6.
+- **Torre Mega** (una per mazzo): può comparire tra le carte dal livello 8 della battaglia, compare di sicuro dal livello 10 e si prende una sola volta. Non si fonde e non sale di livello.
+- **Abilità:** non escono mai tra le carte; si usano con i tasti 1 e 2.
+  - **Meteora:** danno da fuoco e bruciatura nel cerchio scelto.
+  - **Gelo Improvviso:** danno da ghiaccio e forte rallentamento a tutti i nemici.
+  - **Tamburi di Guerra:** per qualche secondo tutte le torri sparano più veloci.
+  - **Riparazione:** la base recupera vita.
+
+### Mazzi e collezione
+
+- Fino a 5 mazzi. Il mazzo evidenziato è quello attivo, usato in battaglia.
+- Limiti per mazzo: 8 Strutture (almeno 1), 4 Potenziamenti, 3 Percorsi, 2 Abilità, 1 Torre Mega, nessun doppione. Il mazzo iniziale ha 3 Strutture, 4 Potenziamenti, 3 Percorsi, 2 Abilità e la Torre Mega.
+- **Livelli delle carte (1-10):** si comprano con monete e frammenti della carta. Ogni livello dà +6% di potenza: danno delle torri, bonus dei Potenziamenti, forza delle abilità. Le carte Percorso non hanno livelli.
+- **Ricompense:** vittoria = 100 monete + 30 per stella e 10 frammenti divisi tra 2 carte a caso del mazzo; sconfitta = 25 monete.
+- **Eliminare un mazzo** chiede un secondo clic di conferma; l'ultimo mazzo non si può eliminare.
+- **Salvataggio:** `save.json` nella cartella dati del gioco (`%USERPROFILE%\AppData\LocalLow\Vanguard Dev\Vanguard\`), scritto dopo ogni modifica. Se il file è rovinato viene conservato come `save.corrupt-<data>.json` e si riparte da un profilo nuovo.
+
+Il bilanciamento arriva con M6.
 
 ### Se i dati hanno errori
 
@@ -110,9 +129,10 @@ Al Play, ogni problema nei JSON compare in console come `[Data] [file.json] …`
 |---|---|
 | *Tools → Setup → Run All* | Esegue tutti i passi qui sotto, in ordine. Si può ripetere senza rischi. |
 | *Tools → Setup → Project (M0)* | Crea cartelle e scene mancanti, configura Player e Build Settings, importa le risorse di TextMeshPro. Non sovrascrive scene già esistenti. |
-| *Tools → Setup → Placeholder Art* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`): tessere (anche il ponte), nemici (anche il Planatore volante), i 5 livelli di ogni torre (Cannone, Arcieri, Obelisco del Gelo), i proiettili. Li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
+| *Tools → Setup → Placeholder Art* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`): tessere (anche il ponte), nemici (anche il Planatore volante), i 5 livelli di ogni torre (Cannone, Arcieri, Obelisco del Gelo), il Faro Solare (Torre Mega), i proiettili. Li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
 | *Tools → Setup → Battle Visuals* | Crea i materiali degli overlay (barre della vita, gittata, cella di piazzamento) e le particelle di impatto e morte. Li collega a `Settings/BattleVisuals.asset`, dove si regolano anche durata del flash, numeri di danno e altri parametri estetici. |
-| *Tools → Setup → Scenes* | Aggiunge il pulsante al menu e prepara la scena Battle (telecamera, luce, bootstrap, HUD). Crea solo gli oggetti mancanti. L'HUD è generato: viene ricreato quando il suo layout cambia versione. |
+| *Tools → Setup → Deck Builder Scene* | Genera l'interfaccia della scena DeckBuilder (ricreata quando il layout cambia versione). |
+| *Tools → Setup → Scenes* | Prepara menu (Gioca, Mazzi, monete), DeckBuilder e la scena Battle (telecamera, luce, bootstrap, HUD). Crea solo gli oggetti mancanti. L'HUD è generato: viene ricreato quando il suo layout cambia versione. |
 
 Le scene e i prefab si creano solo tramite questi script o dall'Editor, mai modificando a mano i file YAML.
 
@@ -133,10 +153,12 @@ La logica di gioco non cambia. Un ID senza prefab compare in gioco come un cubo 
 | `-captureScreenshot C:\percorso\shot.png` | Salva uno screenshot dopo qualche secondo, poi chiude il gioco |
 | `-captureDelay 20` | Secondi prima dello screenshot (default 8) |
 | `-seed 42` | Seme del generatore casuale della battaglia (critici): stessa sequenza a ogni avvio |
-| `-devTowers "5,15;8,6,3"` | Piazza Cannoni di prova nelle celle `x,y` (con livello opzionale) e seleziona l'ultimo |
+| `-devTowers "5,15;8,6,3;6,6,1,sun_beacon"` | Piazza torri di prova nelle celle `x,y` (livello e ID torre opzionali; default Cannone) e seleziona l'ultima |
 | `-devCallWave 1` | Chiama subito la prima ondata |
-| `-devAutoPlay 1` | Gioca da solo le carte: prende sempre la prima e piazza le Strutture vicino alla strada (le carte Percorso dove allungano di più la strada) |
+| `-devAutoPlay 1` | Gioca da solo: usa le abilità appena pronte, sul primo nemico; prende sempre la prima carta prende sempre la prima e piazza le Strutture vicino alla strada (le carte Percorso dove allungano di più la strada) |
 | `-devPaths card_detour,card_bridge` | All'avvio gioca le carte Percorso indicate, dove allungano di più la strada |
+| `-devSpeed 2` | Velocità iniziale: indice in `gameSpeed.steps` (0 = x1) |
+| `-savePath C:\percorso\save.json` | Usa questo file di salvataggio invece di quello del giocatore |
 
 ## Build per Windows
 
@@ -151,6 +173,7 @@ Dalla milestone M7 ci sarà il menu *Tools → Build → Windows* per la build d
 Assets/
   _Project/
     Scripts/Core/          Game.Core: regole di gioco in C# puro, senza UnityEngine
+                           (Collection: mazzi, livelli, ricompense; Save: salvataggio; Abilities)
     Scripts/Presentation/  Game.Presentation: MonoBehaviour, scena, input, grafica
     Scripts/UI/            Game.UI: carte, HUD, tooltip
     Scripts/Editor/        Game.Editor: script di setup e build

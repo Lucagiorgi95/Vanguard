@@ -2,6 +2,20 @@
   "formatVersion": 1,
   "towers": [
     {
+      "id": "sun_beacon",
+      "nameKey": "tower.sun_beacon.name",
+      "descriptionKey": "tower.sun_beacon.desc",
+      "mega": true,
+      "tags": ["fire"],
+      "targets": "both",
+      "defaultPriority": "strongest",
+      "levels": [
+        { "model": "tower_sun_beacon", "damage": 70, "damageType": "fire", "range": 4.5, "fireInterval": 1.4,
+          "projectileModel": "proj_sunbolt", "projectileSpeed": 9, "splashRadius": 1.3, "critChance": 0.1, "critMultiplier": 2,
+          "effects": [ { "type": "burn", "magnitude": 8, "duration": 3 } ] }
+      ]
+    },
+    {
       "id": "cannon",
       "nameKey": "tower.cannon.name",
       "descriptionKey": "tower.cannon.desc",

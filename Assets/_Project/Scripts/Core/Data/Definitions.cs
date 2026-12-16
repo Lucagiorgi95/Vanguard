@@ -43,15 +43,112 @@ namespace Game.Core.Data
         [JsonProperty(Required = Required.Always)]
         public CardRulesConfig Cards { get; set; }
 
-        /// <summary>Card ids of the deck used until the deckbuilder exists (M5). Each id at most once.</summary>
+        /// <summary>Default deck of a new profile; also the battle deck when no profile is given (tests, dev).</summary>
         [JsonProperty(Required = Required.Always)]
         public List<string> StarterDeck { get; set; } = new List<string>();
+
+        [JsonProperty(Required = Required.Always)]
+        public DeckRulesConfig Deck { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public CollectionConfig Collection { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public RewardsConfig Rewards { get; set; }
 
         [JsonProperty(Required = Required.Always)]
         public GameSpeedConfig GameSpeed { get; set; }
 
         [JsonProperty(Required = Required.Always)]
         public DebugConfig Debug { get; set; }
+    }
+
+
+    /// <summary>How many cards of each type a deck may hold (M5).</summary>
+    public sealed class DeckRulesConfig
+    {
+        [JsonProperty(Required = Required.Always)]
+        public int MaxStructures { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int MaxUpgrades { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int MaxPaths { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int MaxAbilities { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int MaxMegas { get; set; }
+
+        /// <summary>Decks a profile can keep.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int MaxDecks { get; set; }
+
+        public int MaxOf(CardType type)
+        {
+            switch (type)
+            {
+                case CardType.Structure: return MaxStructures;
+                case CardType.Upgrade: return MaxUpgrades;
+                case CardType.Path: return MaxPaths;
+                case CardType.Ability: return MaxAbilities;
+                case CardType.Mega: return MaxMegas;
+                default: return 0;
+            }
+        }
+    }
+
+    /// <summary>Permanent card levels (1..maxCardLevel), bought with coins and the card's fragments.</summary>
+    public sealed class CollectionConfig
+    {
+        [JsonProperty(Required = Required.Always)]
+        public int MaxCardLevel { get; set; }
+
+        /// <summary>Power bonus per level above 1: power = 1 + powerPerLevel × (level − 1).</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float PowerPerLevel { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int StartingCoins { get; set; }
+
+        /// <summary>Cost of each level-up: entry 0 = level 1 → 2. Exactly maxCardLevel − 1 entries.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public List<LevelCost> LevelCosts { get; set; } = new List<LevelCost>();
+    }
+
+    public sealed class LevelCost
+    {
+        [JsonProperty(Required = Required.Always)]
+        public int Coins { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int Fragments { get; set; }
+    }
+
+    /// <summary>What a battle gives. Stars: one per threshold of base HP left (fraction 0-1) reached on a victory.</summary>
+    public sealed class RewardsConfig
+    {
+        [JsonProperty(Required = Required.Always)]
+        public int VictoryCoins { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int CoinsPerStar { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int DefeatCoins { get; set; }
+
+        /// <summary>Fragments won on a victory, split between fragmentCards random cards of the deck.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int FragmentsPerVictory { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int FragmentCards { get; set; }
+
+        /// <summary>Ascending base-HP fractions for 1, 2 and 3 stars.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public List<float> StarHpThresholds { get; set; } = new List<float>();
     }
 
     /// <summary>
@@ -100,6 +197,18 @@ namespace Game.Core.Data
         /// <summary>Relative draw weight of each rarity.</summary>
         [JsonProperty(Required = Required.Always)]
         public RarityWeights RarityWeights { get; set; }
+
+        /// <summary>Battle level from which the deck's Mega card can be offered.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int MegaMinLevel { get; set; }
+
+        /// <summary>From this battle level every offer contains the Mega card until it is taken.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int MegaGuaranteedLevel { get; set; }
+
+        /// <summary>Draw weight of the Mega card between megaMinLevel and megaGuaranteedLevel (replaces its rarity weight).</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float MegaWeight { get; set; }
     }
 
     public sealed class RarityWeights
@@ -380,7 +489,10 @@ namespace Game.Core.Data
 
         public TargetPriority DefaultPriority { get; set; } = TargetPriority.First;
 
-        /// <summary>One entry per level, from level 1 to config.towers.maxLevel.</summary>
+        /// <summary>A Mega tower: placed by the deck's Mega card, a single level, cannot merge.</summary>
+        public bool Mega { get; set; }
+
+        /// <summary>One entry per level, from level 1 to config.towers.maxLevel (Mega towers: exactly 1).</summary>
         [JsonProperty(Required = Required.Always)]
         public List<TowerLevelDefinition> Levels { get; set; } = new List<TowerLevelDefinition>();
     }
@@ -440,6 +552,12 @@ namespace Game.Core.Data
 
         /// <summary>Percorso: changes the road (M4).</summary>
         Path = 2,
+
+        /// <summary>Abilità: an active power on keys 1-2, not drawn at level-up (M5).</summary>
+        Ability = 3,
+
+        /// <summary>Torre Mega: one per deck, offered from megaMinLevel, guaranteed from megaGuaranteedLevel (M5).</summary>
+        Mega = 4,
     }
 
     public enum CardRarity
@@ -468,7 +586,7 @@ namespace Game.Core.Data
         [JsonProperty(Required = Required.Always)]
         public CardRarity Rarity { get; set; }
 
-        /// <summary>Structure cards: id of the tower in towers.json.</summary>
+        /// <summary>Structure and Mega cards: id of the tower in towers.json.</summary>
         public string Tower { get; set; }
 
         /// <summary>Upgrade cards: the bonus.</summary>
@@ -476,6 +594,9 @@ namespace Game.Core.Data
 
         /// <summary>Path cards: the road change.</summary>
         public PathCardDefinition Path { get; set; }
+
+        /// <summary>Ability cards: the active power.</summary>
+        public AbilityDefinition Ability { get; set; }
 
         /// <summary>Upgrade and Path cards: how many times the card can be played in one battle (0 = no limit).</summary>
         public int MaxStacks { get; set; }
@@ -510,6 +631,65 @@ namespace Game.Core.Data
 
         /// <summary>Cells the road gains: the loop is span + 2 x depth long and replaces span cells.</summary>
         public int ExtraLength => 2 * Depth;
+    }
+
+    public enum AbilityKind
+    {
+        /// <summary>Damage (and effects) to every enemy within radius of a point the player picks.</summary>
+        AreaDamage = 0,
+
+        /// <summary>Damage (and effects) to every enemy on the map.</summary>
+        Nova = 1,
+
+        /// <summary>A temporary bonus to one stat of every tower.</summary>
+        TowerBoost = 2,
+
+        /// <summary>Restores base HP (never above the maximum).</summary>
+        RepairBase = 3,
+    }
+
+    /// <summary>
+    /// An active ability (keys 1-2). The card level scales its power: damage, boost value and repaired HP.
+    /// Durations, radius and cooldown do not change with the level.
+    /// </summary>
+    public sealed class AbilityDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public AbilityKind Kind { get; set; }
+
+        /// <summary>Seconds between two uses.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float Cooldown { get; set; }
+
+        /// <summary>Seconds before the first use in a battle.</summary>
+        public float InitialCooldown { get; set; }
+
+        /// <summary>AreaDamage: cells around the target point.</summary>
+        public float Radius { get; set; }
+
+        /// <summary>AreaDamage, Nova: damage to each enemy hit.</summary>
+        public float Damage { get; set; }
+
+        public DamageType DamageType { get; set; } = DamageType.Physical;
+
+        /// <summary>AreaDamage, Nova: which enemies are hit.</summary>
+        public TargetLayer Targets { get; set; } = TargetLayer.Both;
+
+        /// <summary>AreaDamage, Nova: status effects applied to each enemy hit.</summary>
+        public List<StatusEffectDefinition> Effects { get; set; } = new List<StatusEffectDefinition>();
+
+        /// <summary>TowerBoost: the stat and its bonus (same meaning as an Upgrade card value).</summary>
+        public UpgradeStat Stat { get; set; }
+
+        public float Value { get; set; }
+
+        /// <summary>TowerBoost: seconds the bonus lasts.</summary>
+        public float Duration { get; set; }
+
+        /// <summary>RepairBase: HP restored.</summary>
+        public int Heal { get; set; }
+
+        public bool NeedsTarget => Kind == AbilityKind.AreaDamage;
     }
 
     public enum UpgradeScope

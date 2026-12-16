@@ -71,3 +71,7 @@ MonoBehaviour:
     prefab: {fileID: 4625130927404002980, guid: 6e7e850e2c3fcf5479a20033fc18e485, type: 3}
   - id: enemy_glider
     prefab: {fileID: 8524417900179530234, guid: 1647fe7f7b4884e4cbac67286bf7cefd, type: 3}
+  - id: tower_sun_beacon
+    prefab: {fileID: 1867703164406041955, guid: 0bb4955f71eaaeb46894752539b7fef6, type: 3}
+  - id: proj_sunbolt
+    prefab: {fileID: 8612599652547571040, guid: a0764422b8af7bb40b7e38e8dfdfc1af, type: 3}

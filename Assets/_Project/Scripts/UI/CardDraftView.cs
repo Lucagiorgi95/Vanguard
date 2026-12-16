@@ -44,28 +44,6 @@ namespace Game.UI
         [SerializeField]
         private CardView[] cards = Array.Empty<CardView>();
 
-        [Header("Colours")]
-        [SerializeField]
-        private Color commonColor = new Color(0.75f, 0.78f, 0.82f);
-
-        [SerializeField]
-        private Color rareColor = new Color(0.30f, 0.60f, 1f);
-
-        [SerializeField]
-        private Color epicColor = new Color(0.72f, 0.40f, 0.95f);
-
-        [SerializeField]
-        private Color legendaryColor = new Color(1f, 0.70f, 0.20f);
-
-        [SerializeField]
-        private Color structureColor = new Color(0.95f, 0.75f, 0.35f);
-
-        [SerializeField]
-        private Color upgradeColor = new Color(0.45f, 0.90f, 0.55f);
-
-        [SerializeField]
-        private Color pathColor = new Color(0.35f, 0.85f, 0.85f);
-
         [Header("Animation")]
         [SerializeField]
         private float appearDuration = 0.22f;
@@ -173,7 +151,7 @@ namespace Game.UI
                 }
 
                 var card = e.Offer[i];
-                cards[i].Show(card, strings, Footer(session, card), RarityColor(card.Rarity), TypeColor(card.Type));
+                cards[i].Show(card, strings, Footer(session, card), session.Levels.PowerOf(card.Id));
                 cards[i].transform.localScale = Vector3.one * appearStartScale;
             }
 
@@ -209,27 +187,6 @@ namespace Game.UI
             }
 
             return string.Empty;
-        }
-
-        private Color RarityColor(CardRarity rarity)
-        {
-            switch (rarity)
-            {
-                case CardRarity.Rare: return rareColor;
-                case CardRarity.Epic: return epicColor;
-                case CardRarity.Legendary: return legendaryColor;
-                default: return commonColor;
-            }
-        }
-
-        private Color TypeColor(CardType type)
-        {
-            switch (type)
-            {
-                case CardType.Upgrade: return upgradeColor;
-                case CardType.Path: return pathColor;
-                default: return structureColor;
-            }
         }
 
         private void Choose(int index)

@@ -54,8 +54,14 @@ namespace Game.Tests
                     'towers': { 'maxLevel': 2 },
                     'experience': { 'firstLevelExp': 100, 'expIncreasePerLevel': 10, 'startingPicks': 0 },
                     'cards': { 'offerSize': 3, 'rerollsPerBattle': 2, 'reserveSlots': 1, 'cardMergeMode': 'placeOrUpgrade',
-                               'rarityWeights': { 'common': 1, 'rare': 1, 'epic': 1, 'legendary': 0 } },
+                               'rarityWeights': { 'common': 1, 'rare': 1, 'epic': 1, 'legendary': 0 },
+                               'megaMinLevel': 2, 'megaGuaranteedLevel': 3, 'megaWeight': 1 },
                     'starterDeck': [ 'c_gun', 'c_dmg', 'c_range', 'c_crit', 'c_legend' ],
+                    'deck': { 'maxStructures': 3, 'maxUpgrades': 4, 'maxPaths': 3, 'maxAbilities': 2, 'maxMegas': 1, 'maxDecks': 3 },
+                    'collection': { 'maxCardLevel': 3, 'powerPerLevel': 0.5, 'startingCoins': 100,
+                                    'levelCosts': [ { 'coins': 10, 'fragments': 0 }, { 'coins': 20, 'fragments': 5 } ] },
+                    'rewards': { 'victoryCoins': 10, 'coinsPerStar': 5, 'defeatCoins': 2, 'fragmentsPerVictory': 5, 'fragmentCards': 2,
+                                 'starHpThresholds': [0, 0.5, 1] },
                     'gameSpeed': { 'steps': [1, 2, 3] },
                     'debug': { 'testTowerId': 'gun' }
                 }"),
@@ -79,7 +85,9 @@ namespace Game.Tests
                               'projectileModel': 'bullet', 'projectileSpeed': 50 },
                             { 'model': 'gun2', 'damage': 10, 'range': 2.5, 'fireInterval': 0.5,
                               'projectileModel': 'bullet', 'projectileSpeed': 50 }
-                          ] }
+                          ] },
+                        { 'id': 'big', 'nameKey': 'tower.gun', 'descriptionKey': 'tower.gun.desc', 'mega': true, 'targets': 'both',
+                          'levels': [ { 'model': 'big1', 'damage': 100, 'range': 3, 'fireInterval': 1, 'projectileModel': 'bullet', 'projectileSpeed': 50 } ] }
                     ]
                 }"),
                 Cards = JObject.Parse(@"{
@@ -99,7 +107,17 @@ namespace Game.Tests
                         { 'id': 'c_junction', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'path', 'rarity': 'common', 'maxStacks': 2,
                           'path': { 'kind': 'junction', 'span': 3, 'depth': 2 } },
                         { 'id': 'c_bridge', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'path', 'rarity': 'common',
-                          'path': { 'kind': 'bridge', 'span': 3, 'depth': 3 } }
+                          'path': { 'kind': 'bridge', 'span': 3, 'depth': 3 } },
+                        { 'id': 'c_mega', 'nameKey': 'tower.gun', 'descriptionKey': 'tower.gun.desc', 'type': 'mega', 'rarity': 'legendary', 'tower': 'big' },
+                        { 'id': 'c_blast', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'ability', 'rarity': 'common',
+                          'ability': { 'kind': 'areaDamage', 'cooldown': 10, 'radius': 1, 'damage': 4, 'damageType': 'fire',
+                                       'effects': [ { 'type': 'slow', 'magnitude': 0.5, 'duration': 2 } ] } },
+                        { 'id': 'c_nova', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'ability', 'rarity': 'common',
+                          'ability': { 'kind': 'nova', 'cooldown': 10, 'initialCooldown': 5, 'damage': 3, 'targets': 'air' } },
+                        { 'id': 'c_boost', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'ability', 'rarity': 'common',
+                          'ability': { 'kind': 'towerBoost', 'cooldown': 10, 'stat': 'damage', 'value': 1, 'duration': 3 } },
+                        { 'id': 'c_heal', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'ability', 'rarity': 'common',
+                          'ability': { 'kind': 'repairBase', 'cooldown': 10, 'heal': 4 } }
                     ]
                 }"),
                 Waves = JObject.Parse(@"{
