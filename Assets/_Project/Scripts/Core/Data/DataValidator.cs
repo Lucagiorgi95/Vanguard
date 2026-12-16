@@ -48,6 +48,9 @@ namespace Game.Core.Data
         public const float MaxRarityWeight = 10_000f;
         public const int MaxCardStacks = 100;
         public const float MaxUpgradeValue = 10f;
+        public const int MaxPathSpan = 9;
+        public const int MaxPathDepth = 6;
+        public const int MinJunctionDepth = 2;
     }
 
     /// <summary>
@@ -218,20 +221,49 @@ namespace Game.Core.Data
                             report.AddError(file, $"{label}: tower '{card.Tower}' does not exist in {DataFiles.Towers}.");
                         }
 
-                        if (card.Upgrade != null)
+                        if (card.Upgrade != null || card.Path != null)
                         {
-                            report.AddError(file, $"{label}: a Structure card cannot have an 'upgrade'.");
+                            report.AddError(file, $"{label}: a Structure card cannot have an 'upgrade' or a 'path'.");
                         }
 
                         break;
                     case CardType.Upgrade:
                         ValidateUpgrade(card, label, data, report);
                         break;
+                    case CardType.Path:
+                        ValidatePath(card, label, report);
+                        break;
                     default:
-                        report.AddError(file, $"{label}: type '{card.Type}' is not supported yet (Path cards arrive in M4).");
+                        report.AddError(file, $"{label}: unknown type '{card.Type}'.");
                         break;
                 }
             }
+        }
+
+        private static void ValidatePath(CardDefinition card, string label, ValidationReport report)
+        {
+            const string file = DataFiles.Cards;
+            var path = card.Path;
+            if (path == null)
+            {
+                report.AddError(file, $"{label}: a Path card needs a 'path' block.");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(card.Tower) || card.Upgrade != null)
+            {
+                report.AddError(file, $"{label}: a Path card cannot have a 'tower' or an 'upgrade'.");
+            }
+
+            CheckRange(path.Span, 1, ValidationLimits.MaxPathSpan, $"{label}.path.span", file, report);
+            if (path.Span % 2 == 0)
+            {
+                report.AddError(file, $"{label}: path.span must be odd (the hovered cell is the middle), was {path.Span}.");
+            }
+
+            // A junction loop needs a gap of free ground between its branches.
+            var minDepth = path.Kind == PathKind.Junction ? ValidationLimits.MinJunctionDepth : 1;
+            CheckRange(path.Depth, minDepth, ValidationLimits.MaxPathDepth, $"{label}.path.depth", file, report);
         }
 
         private static void ValidateUpgrade(CardDefinition card, string label, GameData data, ValidationReport report)
@@ -247,6 +279,11 @@ namespace Game.Core.Data
             if (!string.IsNullOrEmpty(card.Tower))
             {
                 report.AddError(file, $"{label}: 'tower' is only for Structure cards (use upgrade.tower).");
+            }
+
+            if (card.Path != null)
+            {
+                report.AddError(file, $"{label}: a 'path' block is only for Path cards.");
             }
 
             if (upgrade.Scope == UpgradeScope.Tower && (string.IsNullOrEmpty(upgrade.Tower) || !data.Towers.ContainsKey(upgrade.Tower)))

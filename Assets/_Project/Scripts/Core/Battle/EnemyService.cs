@@ -25,9 +25,10 @@ namespace Game.Core.Battle
     /// <summary>Runtime state of one enemy. Views read it every frame; only EnemyService writes it.</summary>
     public sealed class Enemy
     {
-        internal Enemy(int id, EnemyDefinition definition, string spawnId, Route route, EnemyModifiers modifiers)
+        internal Enemy(int id, EnemyDefinition definition, string spawnId, Route route, int routeVariant, EnemyModifiers modifiers)
         {
             Id = id;
+            RouteVariant = routeVariant;
             Definition = definition;
             SpawnId = spawnId;
             Route = route;
@@ -46,7 +47,10 @@ namespace Game.Core.Battle
 
         public string SpawnId { get; }
 
-        public Route Route { get; }
+        public Route Route { get; private set; }
+
+        /// <summary>Which junction branches this enemy takes (see <see cref="RouteService"/>).</summary>
+        public int RouteVariant { get; }
 
         public float MaxHp { get; }
 
@@ -76,6 +80,19 @@ namespace Game.Core.Battle
         public Vec2 Direction { get; private set; }
 
         public float HpFraction => MaxHp > 0f ? Hp / MaxHp : 0f;
+
+        /// <summary>Switches to a new route that starts where the enemy stands now.</summary>
+        internal void Reroute(Route route)
+        {
+            Route = route;
+            Distance = 0f;
+            route.Sample(0f, out var position, out var direction);
+            Position = position;
+            if (direction.Length > 0f)
+            {
+                Direction = direction;
+            }
+        }
 
         /// <summary>Moves along the route. Returns true once the end (the base) is reached.</summary>
         internal bool Advance(float deltaTime)
@@ -152,12 +169,24 @@ namespace Game.Core.Battle
                 throw new ArgumentNullException(nameof(definition));
             }
 
-            if (!_routes.TryGetRoute(spawnId, out var route))
+            Route route;
+            var variant = 0;
+            if (definition.Movement == MovementType.Air)
+            {
+                _routes.TryGetAirRoute(spawnId, out route);
+            }
+            else
+            {
+                variant = _routes.NextVariant(spawnId);
+                _routes.TryGetRoute(spawnId, variant, out route);
+            }
+
+            if (route == null)
             {
                 throw new InvalidOperationException($"No route for spawn '{spawnId}'.");
             }
 
-            var enemy = new Enemy(_nextId++, definition, spawnId, route, modifiers);
+            var enemy = new Enemy(_nextId++, definition, spawnId, route, variant, modifiers);
             _active.Add(enemy);
             _byId.Add(enemy.Id, enemy);
             _bus.Publish(new EnemySpawned { EnemyId = enemy.Id });
@@ -232,6 +261,27 @@ namespace Game.Core.Battle
             }
 
             return dealt;
+        }
+
+        /// <summary>
+        /// Gives every live ground enemy a new route from where it stands (call after the roads changed and
+        /// <see cref="RouteService.Recalculate"/> succeeded). Flying enemies ignore roads.
+        /// </summary>
+        public void RerouteGround()
+        {
+            foreach (var enemy in _active)
+            {
+                if (!enemy.IsAlive || enemy.IsFlying)
+                {
+                    continue;
+                }
+
+                var route = _routes.RerouteFrom(enemy.Route, enemy.Distance, enemy.Position, enemy.RouteVariant);
+                if (route != null)
+                {
+                    enemy.Reroute(route);
+                }
+            }
         }
 
         /// <summary>Drops dead and leaked enemies from the lists and tells the views (EnemyRemoved).</summary>

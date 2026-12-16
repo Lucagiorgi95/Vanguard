@@ -32,6 +32,8 @@ namespace Game.UI
         private const string HintKey = "hud.placeHint";
         private const string PlacingKey = "hud.placing";
         private const string PlacingNoReserveKey = "hud.placingNoReserve";
+        private const string PlacingPathKey = "hud.placingPath";
+        private const string PlacingPathNoReserveKey = "hud.placingPathNoReserve";
         private const string LevelKey = "hud.level";
         private const string ExpKey = "hud.exp";
         private const string ReserveKey = "hud.reserve";
@@ -250,7 +252,11 @@ namespace Game.UI
             }
 
             var canStash = battle != null && battle.Session != null && battle.Session.Cards.CanStash;
-            hintLabel.text = _root.Strings.Format(canStash ? PlacingKey : PlacingNoReserveKey, _root.Strings.Get(e.Card.NameKey));
+            var isPath = e.Card.Type == CardType.Path;
+            var key = isPath
+                ? (canStash ? PlacingPathKey : PlacingPathNoReserveKey)
+                : (canStash ? PlacingKey : PlacingNoReserveKey);
+            hintLabel.text = _root.Strings.Format(key, _root.Strings.Get(e.Card.NameKey));
         }
 
         private void OnExperienceChanged(ExperienceChanged e)

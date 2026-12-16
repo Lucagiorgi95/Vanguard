@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using Game.Core.Battle;
 using Game.Core.Cards;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
+using Game.Core.Mathematics;
+using Game.Core.Paths;
 using Game.Core.Towers;
 using Game.Presentation.Art;
 using Game.Presentation.Input;
@@ -17,6 +20,8 @@ namespace Game.Presentation.Battle
     /// Card placement (a Structure card waits for a cell): a ghost follows the pointer with a green/red marker
     /// and the range; left click plays the card (new tower, or +1 level on a tower of the same type),
     /// right click / Esc puts it in the reserve. The simulation waits meanwhile (D13).
+    /// A Path card shows the loop it would build (green or red) and the road it would remove (amber);
+    /// the loop goes on the side of the road the pointer is on.
     /// Otherwise: click a tower to select it; drag a tower onto an identical one to merge them;
     /// click elsewhere or right click / Esc clears the selection. Clicks over the UI are ignored.
     /// </summary>
@@ -32,6 +37,8 @@ namespace Game.Presentation.Battle
         private readonly Transform _marker;
         private readonly MeshRenderer _markerRenderer;
         private readonly IDisposable _subscription;
+        private readonly Transform _previewParent;
+        private readonly List<MeshRenderer> _previewCells = new List<MeshRenderer>();
 
         private CardDefinition _card;
         private GameObject _ghost;
@@ -57,16 +64,9 @@ namespace Game.Presentation.Battle
             _visuals = visuals;
             _range = new RangeIndicator(visuals, parent);
 
-            var marker = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            UnityEngine.Object.Destroy(marker.GetComponent<Collider>());
-            marker.name = "PlacementMarker";
-            marker.transform.SetParent(parent, false);
-            marker.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            marker.transform.localScale = Vector3.one * WorldMapping.CellSize;
-            _marker = marker.transform;
-            _markerRenderer = marker.GetComponent<MeshRenderer>();
-            _markerRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            marker.SetActive(false);
+            _markerRenderer = CreateQuad("PlacementMarker", parent);
+            _marker = _markerRenderer.transform;
+            _previewParent = parent;
 
             _subscription = bus.Subscribe<CardPlacementChanged>(e => OnCardPlacementChanged(e.Card));
         }
@@ -135,6 +135,11 @@ namespace Game.Presentation.Battle
 
             ClearSelection();
             CancelDrag();
+            if (card.Type != CardType.Structure)
+            {
+                return; // Path cards have no ghost model.
+            }
+
             _ghost = _pool.Get(TowerOf(card).Levels[0].Model);
             _ghost.name = "PlacementGhost";
             _ghost.SetActive(false);
@@ -150,6 +155,12 @@ namespace Game.Presentation.Battle
             if (_input.Cancel.WasPressedThisFrame())
             {
                 _session.Cards.StashPlacingCard(); // Refused when the reserve is full: the card stays.
+                return;
+            }
+
+            if (_card.Type == CardType.Path)
+            {
+                TickPathPlacing();
                 return;
             }
 
@@ -184,6 +195,96 @@ namespace Game.Presentation.Battle
                     SelectTower(played);
                 }
             }
+        }
+
+        private void TickPathPlacing()
+        {
+            if (!TryGetPointerCell(out var cell, out var hit))
+            {
+                HideOverlays();
+                return;
+            }
+
+            var pointer = new Vec2(hit.x / WorldMapping.CellSize, hit.z / WorldMapping.CellSize);
+            var plan = _session.Cards.PreviewPath(cell, pointer);
+            if (plan == null)
+            {
+                HideOverlays();
+                return;
+            }
+
+            ShowPathPreview(plan);
+            if (plan.IsValid && _input.Confirm.WasPressedThisFrame() && !IsPointerOverUi())
+            {
+                _session.Cards.PlayPath(plan);
+                HidePathPreview();
+            }
+        }
+
+        private void ShowPathPreview(PathPlan plan)
+        {
+            var used = 0;
+            var loopMaterial = plan.IsValid ? _visuals.placementValid : _visuals.placementInvalid;
+            foreach (var loopCell in plan.Loop)
+            {
+                ShowPreviewCell(ref used, loopCell, loopMaterial);
+            }
+
+            var removedMaterial = _visuals.placementRemoved != null ? _visuals.placementRemoved : _visuals.placementInvalid;
+            foreach (var removedCell in plan.Removed)
+            {
+                ShowPreviewCell(ref used, removedCell, removedMaterial);
+            }
+
+            if (plan.Loop.Count == 0)
+            {
+                ShowPreviewCell(ref used, plan.Anchor, _visuals.placementInvalid); // Nothing to build here.
+            }
+
+            for (var i = used; i < _previewCells.Count; i++)
+            {
+                _previewCells[i].gameObject.SetActive(false);
+            }
+        }
+
+        private void ShowPreviewCell(ref int used, GridCoord cell, Material material)
+        {
+            if (!_session.Grid.InBounds(cell))
+            {
+                return;
+            }
+
+            if (used == _previewCells.Count)
+            {
+                _previewCells.Add(CreateQuad("PathPreview", _previewParent));
+            }
+
+            var quad = _previewCells[used++];
+            quad.gameObject.SetActive(true);
+            quad.transform.position = WorldMapping.ToWorld(cell) + Vector3.up * _visuals.placementMarkerHeight;
+            quad.sharedMaterial = material;
+        }
+
+        private void HidePathPreview()
+        {
+            foreach (var quad in _previewCells)
+            {
+                quad.gameObject.SetActive(false);
+            }
+        }
+
+        private static MeshRenderer CreateQuad(string objectName, Transform parent)
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            UnityEngine.Object.Destroy(quad.GetComponent<Collider>());
+            quad.name = objectName;
+            quad.transform.SetParent(parent, false);
+            quad.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            quad.transform.localScale = Vector3.one * WorldMapping.CellSize;
+            var renderer = quad.GetComponent<MeshRenderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            quad.SetActive(false);
+            return renderer;
         }
 
         private void TickSelection()
@@ -273,6 +374,7 @@ namespace Game.Presentation.Battle
             }
 
             _marker.gameObject.SetActive(false);
+            HidePathPreview();
             if (_selected == null)
             {
                 _range.Hide();
@@ -281,7 +383,13 @@ namespace Game.Presentation.Battle
 
         private bool TryGetPointerCell(out GridCoord cell)
         {
+            return TryGetPointerCell(out cell, out _);
+        }
+
+        private bool TryGetPointerCell(out GridCoord cell, out Vector3 hit)
+        {
             cell = default;
+            hit = default;
             var ray = _camera.ScreenPointToRay(_input.PointerPosition.ReadValue<Vector2>());
             var ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out var distance))
@@ -289,7 +397,7 @@ namespace Game.Presentation.Battle
                 return false;
             }
 
-            var hit = ray.GetPoint(distance);
+            hit = ray.GetPoint(distance);
             cell = new GridCoord(Mathf.RoundToInt(hit.x / WorldMapping.CellSize), Mathf.RoundToInt(hit.z / WorldMapping.CellSize));
             return true;
         }

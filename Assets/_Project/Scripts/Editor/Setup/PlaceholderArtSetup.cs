@@ -47,6 +47,9 @@ namespace Game.EditorTools.Setup
             { "Roof", new Color(0.72f, 0.24f, 0.18f) },
             { "Ice", new Color(0.66f, 0.89f, 1.00f) },
             { "IceDeep", new Color(0.33f, 0.58f, 0.92f) },
+            { "Glider", new Color(0.22f, 0.66f, 0.60f) },
+            { "GliderWing", new Color(0.86f, 0.84f, 0.70f) },
+            { "Shadow", new Color(0.05f, 0.06f, 0.05f) },
         };
 
         private static ModelSpec[] CreateModels() => new[]
@@ -61,6 +64,15 @@ namespace Game.EditorTools.Setup
                 new Part(PrimitiveType.Cube, "Grass", new Vector3(0f, -0.05f, 0f), new Vector3(0.96f, 0.1f, 0.96f)),
                 new Part(PrimitiveType.Cube, "Rock", new Vector3(-0.05f, 0.22f, 0.05f), new Vector3(0.55f, 0.45f, 0.5f), new Vector3(0f, 25f, 0f)),
                 new Part(PrimitiveType.Cube, "Rock", new Vector3(0.24f, 0.1f, -0.22f), new Vector3(0.25f, 0.2f, 0.25f), new Vector3(0f, -15f, 0f))),
+            // Bridge deck, modelled along +Z: planks at the deck height, rails and posts.
+            new ModelSpec("tile_bridge",
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.27f, 0f), new Vector3(0.72f, 0.06f, 1.02f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0.37f, 0.38f, 0f), new Vector3(0.05f, 0.05f, 1.02f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(-0.37f, 0.38f, 0f), new Vector3(0.05f, 0.05f, 1.02f)),
+                new Part(PrimitiveType.Cube, "Dark", new Vector3(0.37f, 0.18f, 0.42f), new Vector3(0.07f, 0.4f, 0.07f)),
+                new Part(PrimitiveType.Cube, "Dark", new Vector3(-0.37f, 0.18f, 0.42f), new Vector3(0.07f, 0.4f, 0.07f)),
+                new Part(PrimitiveType.Cube, "Dark", new Vector3(0.37f, 0.18f, -0.42f), new Vector3(0.07f, 0.4f, 0.07f)),
+                new Part(PrimitiveType.Cube, "Dark", new Vector3(-0.37f, 0.18f, -0.42f), new Vector3(0.07f, 0.4f, 0.07f))),
             new ModelSpec("spawn_portal",
                 new Part(PrimitiveType.Cylinder, "Portal", new Vector3(0f, 0.01f, 0f), new Vector3(0.85f, 0.02f, 0.85f)),
                 new Part(PrimitiveType.Cube, "Stone", new Vector3(-0.4f, 0.4f, 0f), new Vector3(0.12f, 0.8f, 0.12f)),
@@ -77,6 +89,14 @@ namespace Game.EditorTools.Setup
                 new Part(PrimitiveType.Capsule, "RunnerYellow", new Vector3(0f, 0.22f, 0f), new Vector3(0.22f, 0.22f, 0.22f)),
                 new Part(PrimitiveType.Cube, "Dark", new Vector3(0f, 0.31f, 0.1f), new Vector3(0.16f, 0.06f, 0.05f)),
                 new Part(PrimitiveType.Cube, "RunnerYellow", new Vector3(0f, 0.28f, -0.14f), new Vector3(0.05f, 0.05f, 0.16f), new Vector3(-30f, 0f, 0f))),
+            // Flying: the model is built around its origin (the view lifts it to flight height); the "Shadow"
+            // child is kept on the ground by the view.
+            new ModelSpec("enemy_glider",
+                new Part(PrimitiveType.Capsule, "Glider", Vector3.zero, new Vector3(0.18f, 0.22f, 0.18f), new Vector3(90f, 0f, 0f)),
+                new Part(PrimitiveType.Cube, "GliderWing", new Vector3(0f, 0.03f, -0.02f), new Vector3(0.9f, 0.025f, 0.22f)),
+                new Part(PrimitiveType.Cube, "GliderWing", new Vector3(0f, 0.03f, -0.24f), new Vector3(0.3f, 0.02f, 0.1f)),
+                new Part(PrimitiveType.Cube, "Dark", new Vector3(0f, 0.04f, 0.19f), new Vector3(0.1f, 0.05f, 0.05f)),
+                new Part(PrimitiveType.Cylinder, "Shadow", Vector3.zero, new Vector3(0.55f, 0.004f, 0.4f), default, "Shadow")),
             new ModelSpec("enemy_brute",
                 new Part(PrimitiveType.Cube, "BruteViolet", new Vector3(0f, 0.3f, 0f), new Vector3(0.46f, 0.5f, 0.4f)),
                 new Part(PrimitiveType.Cube, "Iron", new Vector3(0f, 0.52f, 0f), new Vector3(0.6f, 0.12f, 0.32f)),

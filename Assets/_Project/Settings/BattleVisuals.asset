@@ -17,6 +17,7 @@ MonoBehaviour:
   rangeLine: {fileID: 2100000, guid: 48f46f8e44ab17a44aa8b6e259d9c9be, type: 2}
   placementValid: {fileID: 2100000, guid: 3d464ebd89474aa4a99290dab226b96f, type: 2}
   placementInvalid: {fileID: 2100000, guid: 13f867a4ed084c649aed4796b4c1887f, type: 2}
+  placementRemoved: {fileID: 2100000, guid: dfa9050b07a7d624e89ff93dafb88167, type: 2}
   impactVfx: {fileID: 4281741662159167923, guid: ee670d0f4fa8ac742b61be4fd5ae5e83, type: 3}
   deathVfx: {fileID: 94444418847137308, guid: 0c4d26635654dd444931b19714b52621, type: 3}
   hitFlashDuration: 0.08
@@ -43,3 +44,7 @@ MonoBehaviour:
   rangeLineSegments: 64
   rangeLineHeight: 0.05
   placementMarkerHeight: 0.02
+  flyerHeight: 1.3
+  bridgeDeckHeight: 0.3
+  bridgeClimbSpeed: 1.5
+  flyerShadowName: Shadow

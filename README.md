@@ -5,7 +5,13 @@ Costruisci un mazzo, sconfiggi i nemici per guadagnare EXP e a ogni level-up sce
 
 Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md).
 
-**Stato:** M3 completata. Nella battaglia di prova i nemici danno EXP e a ogni livello scegli 1 carta tra 3. Una carta Struttura piazza una torre (Cannone, Arcieri o Obelisco del Gelo) oppure alza di un livello una torre dello stesso tipo. Le carte Potenziamento migliorano le torri fino a fine battaglia. Trascinando una torre su una uguale le fondi nel livello successivo, fino al 5. Strada modificabile e nemici volanti arrivano con M4.
+**Stato:** M4 completata. Nella battaglia di prova i nemici danno EXP e a ogni livello scegli 1 carta tra 3:
+
+- **Struttura:** piazza una torre (Cannone, Arcieri o Obelisco del Gelo) oppure alza di un livello una torre dello stesso tipo;
+- **Potenziamento:** migliora le torri fino a fine battaglia;
+- **Percorso:** cambia la strada (Deviazione, Incrocio a T, Ponte), e i nemici già in marcia ricalcolano il tragitto.
+
+Trascinando una torre su una uguale le fondi nel livello successivo, fino al 5. Dall'ondata 3 arrivano i Planatori, nemici volanti che ignorano la strada: li colpiscono solo gli Arcieri. Deckbuilder, salvataggi, Mega Torre e abilità arrivano con M5.
 
 ## Requisiti
 
@@ -73,8 +79,15 @@ Nell'HUD:
 
   Cella verde: mossa valida; rossa: non valida. Il cerchio mostra la gittata.
 - **Potenziamento:** vale subito e fino a fine battaglia. Ogni carta ha un massimo di prese, indicato sulla carta.
+- **Percorso:** muovi il mouse sul lato della strada dove vuoi l'ansa e clicca.
+  - Anteprima: verde = valida, rossa = non valida, ambra = caselle di strada che spariscono.
+  - Si lavora su 3 caselle di strada dritta. L'ansa non può toccare altre strade né passare su torri, e ogni nemico deve poter ancora raggiungere la base.
+  - **Deviazione:** sostituisce le 3 caselle con un'ansa 2 caselle più in là: strada più lunga di 4 caselle, e le 3 caselle diventano terreno per le torri.
+  - **Incrocio a T:** affianca le 3 caselle con un secondo ramo e le tiene. I nemici si alternano tra i due rami. Massimo 2 per battaglia.
+  - **Ponte:** un'ansa a 3 caselle di distanza (strada più lunga di 6) che può passare sopra le rocce e scavalcare altre strade.
+  - Una carta Percorso viene offerta solo se sulla mappa c'è un posto valido per giocarla.
 
-Il mazzo per ora è fisso (`starterDeck` in `config.json`): 3 Strutture e 6 Potenziamenti. Il deckbuilder arriva con M5, il bilanciamento con M6.
+Il mazzo per ora è fisso (`starterDeck` in `config.json`): 3 Strutture, 6 Potenziamenti e 3 Percorsi. Il deckbuilder arriva con M5, il bilanciamento con M6.
 
 ### Se i dati hanno errori
 
@@ -97,7 +110,7 @@ Al Play, ogni problema nei JSON compare in console come `[Data] [file.json] …`
 |---|---|
 | *Tools → Setup → Run All* | Esegue tutti i passi qui sotto, in ordine. Si può ripetere senza rischi. |
 | *Tools → Setup → Project (M0)* | Crea cartelle e scene mancanti, configura Player e Build Settings, importa le risorse di TextMeshPro. Non sovrascrive scene già esistenti. |
-| *Tools → Setup → Placeholder Art* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`): tessere, nemici, i 5 livelli di ogni torre (Cannone, Arcieri, Obelisco del Gelo), i proiettili. Li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
+| *Tools → Setup → Placeholder Art* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`): tessere (anche il ponte), nemici (anche il Planatore volante), i 5 livelli di ogni torre (Cannone, Arcieri, Obelisco del Gelo), i proiettili. Li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
 | *Tools → Setup → Battle Visuals* | Crea i materiali degli overlay (barre della vita, gittata, cella di piazzamento) e le particelle di impatto e morte. Li collega a `Settings/BattleVisuals.asset`, dove si regolano anche durata del flash, numeri di danno e altri parametri estetici. |
 | *Tools → Setup → Scenes* | Aggiunge il pulsante al menu e prepara la scena Battle (telecamera, luce, bootstrap, HUD). Crea solo gli oggetti mancanti. L'HUD è generato: viene ricreato quando il suo layout cambia versione. |
 
@@ -122,7 +135,8 @@ La logica di gioco non cambia. Un ID senza prefab compare in gioco come un cubo 
 | `-seed 42` | Seme del generatore casuale della battaglia (critici): stessa sequenza a ogni avvio |
 | `-devTowers "5,15;8,6,3"` | Piazza Cannoni di prova nelle celle `x,y` (con livello opzionale) e seleziona l'ultimo |
 | `-devCallWave 1` | Chiama subito la prima ondata |
-| `-devAutoPlay 1` | Gioca da solo le carte: prende sempre la prima e piazza le Strutture vicino alla strada |
+| `-devAutoPlay 1` | Gioca da solo le carte: prende sempre la prima e piazza le Strutture vicino alla strada (le carte Percorso dove allungano di più la strada) |
+| `-devPaths card_detour,card_bridge` | All'avvio gioca le carte Percorso indicate, dove allungano di più la strada |
 
 ## Build per Windows
 

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "language": "it",
   "strings": {
-    "menu.subtitle": "Prototipo - M3",
+    "menu.subtitle": "Prototipo - M4",
     "menu.play": "Battaglia di prova",
 
     "hud.baseHp": "Base: {0}/{1}",
@@ -18,6 +18,8 @@
     "hud.placeHint": "Trascina una torre su una uguale: fusione  |  Clic: dettagli  |  Spazio: pausa",
     "hud.placing": "Clic: piazza '{0}'  |  Clic su una torre uguale: +1 livello  |  Tasto destro: in riserva",
     "hud.placingNoReserve": "Clic: piazza '{0}'  |  Clic su una torre uguale: +1 livello  |  Riserva piena",
+    "hud.placingPath": "Muovi il mouse sul lato dove vuoi l'ansa  |  Clic: costruisci '{0}'  |  Tasto destro: in riserva",
+    "hud.placingPathNoReserve": "Muovi il mouse sul lato dove vuoi l'ansa  |  Clic: costruisci '{0}'  |  Riserva piena",
     "hud.level": "Livello {0}",
     "hud.exp": "EXP {0}/{1}",
     "hud.reserve": "Riserva: {0}",
@@ -71,10 +73,17 @@
     "card.keen_eye.desc": "+{0:0}% probabilità di critico a tutte le torri.",
     "card.shrapnel.name": "Schegge",
     "card.shrapnel.desc": "+{0:0}% area d'esplosione dei Cannoni.",
+    "card.detour.name": "Deviazione",
+    "card.detour.desc": "Sostituisce {1} caselle di strada dritta con un'ansa: il percorso si allunga di {0} caselle. Le caselle tolte diventano terreno libero.",
+    "card.junction.name": "Incrocio a T",
+    "card.junction.desc": "Affianca {1} caselle di strada dritta con un secondo ramo, {0} caselle più lungo. I nemici si alternano tra i due rami.",
+    "card.bridge.name": "Ponte",
+    "card.bridge.desc": "Un'ansa sopraelevata al posto di {1} caselle: percorso più lungo di {0} caselle. Passa sopra rocce e altre strade.",
 
     "enemy.raider.name": "Predone",
     "enemy.runner.name": "Esploratore",
     "enemy.brute.name": "Bruto corazzato",
+    "enemy.glider.name": "Planatore",
 
     "chapter.ch1.name": "Capitolo 1 - La Marca di Confine",
     "map.ch1_m1.name": "Guado dei Salici"

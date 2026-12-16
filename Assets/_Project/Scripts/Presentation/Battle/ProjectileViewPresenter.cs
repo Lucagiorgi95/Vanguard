@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Core.Combat;
 using Game.Core.Events;
+using Game.Core.Mathematics;
 using Game.Presentation.Art;
 using UnityEngine;
 
@@ -82,6 +83,15 @@ namespace Game.Presentation.Battle
         {
             var position = WorldMapping.ToWorld(projectile.Position);
             position.y = _visuals.projectileHeight;
+            if (projectile.TargetFlying)
+            {
+                // Climb towards the flight height as the shot nears its target.
+                var travelled = Vec2.Distance(projectile.Origin, projectile.Position);
+                var left = Vec2.Distance(projectile.Position, projectile.AimPoint);
+                var progress = travelled + left > 0f ? travelled / (travelled + left) : 1f;
+                position.y = Mathf.Lerp(_visuals.projectileHeight, _visuals.flyerHeight, progress);
+            }
+
             return position;
         }
     }

@@ -28,6 +28,7 @@ namespace Game.Presentation.Battle
         private const string DevTowersArgument = "-devTowers";
         private const string DevCallWaveArgument = "-devCallWave";
         private const string DevAutoPlayArgument = "-devAutoPlay";
+        private const string DevPathsArgument = "-devPaths";
 
         // Cells scanned around a candidate cell by the auto-player (roughly a tower's range).
         private const int DevAutoPlayReach = 2;
@@ -56,6 +57,7 @@ namespace Game.Presentation.Battle
         private ProjectileViewPresenter _projectileViews;
         private BattleEffectsPresenter _effects;
         private PlacementController _placement;
+        private GridView _gridView;
         private int _speedIndex;
         private bool _paused;
 
@@ -124,12 +126,12 @@ namespace Game.Presentation.Battle
             _input.Enable();
 
             var world = new GameObject("World").transform;
-            GridViewBuilder.Build(_session.Grid, _root.Data.Config.Tiles, modelRegistry, world);
+            _gridView = new GridView(_session.Grid, _session.Paths, _root.Data.Config.Tiles, modelRegistry, _root.Events, world);
             var pooled = CreateChild("Pooled", world);
             _pool = new PrefabPool(modelRegistry, pooled);
 
             var viewCamera = cameraController.TargetCamera;
-            _enemyViews = new EnemyViewPresenter(_session.Enemies, _root.Events, _pool, visuals, viewCamera, CreateChild("Enemies", world));
+            _enemyViews = new EnemyViewPresenter(_session.Enemies, _session.Grid, _session.Paths, _root.Events, _pool, visuals, viewCamera, CreateChild("Enemies", world));
             _towerViews = new TowerViewPresenter(_root.Events, _pool, _session.Enemies, visuals, CreateChild("Towers", world));
             _projectileViews = new ProjectileViewPresenter(_root.Events, _pool, visuals, CreateChild("Projectiles", world));
             _effects = new BattleEffectsPresenter(_root.Events, visuals, viewCamera, CreateChild("Effects", world));
@@ -191,6 +193,7 @@ namespace Game.Presentation.Battle
         private void OnDestroy()
         {
             _placement?.Dispose();
+            _gridView?.Dispose();
             _session?.Dispose();
             _effects?.Dispose();
             _projectileViews?.Dispose();
@@ -227,6 +230,21 @@ namespace Game.Presentation.Battle
                 }
             }
 
+            if (DevCommandLine.TryGetValue(DevPathsArgument, out var pathCards))
+            {
+                foreach (var id in pathCards.Split(','))
+                {
+                    if (_root.Data.Cards.TryGetValue(id.Trim(), out var card) && card.Type == Game.Core.Data.CardType.Path)
+                    {
+                        var plan = BestPathPlan(card);
+                        if (plan != null)
+                        {
+                            _session.Paths.Apply(plan);
+                        }
+                    }
+                }
+            }
+
             _devAutoPlay = DevCommandLine.TryGetValue(DevAutoPlayArgument, out _);
 
             if (DevCommandLine.TryGetValue(DevCallWaveArgument, out _))
@@ -237,7 +255,8 @@ namespace Game.Presentation.Battle
 
         /// <summary>
         /// Dev helper for unattended runs: takes the first card of every offer and plays Structure cards on
-        /// an existing tower of the same type if possible, else on the free cell with the most road around it.
+        /// an existing tower of the same type if possible, else on the free cell with the most road around it;
+        /// Path cards go where they lengthen the road the most.
         /// </summary>
         private void TickDevAutoPlay()
         {
@@ -249,6 +268,17 @@ namespace Game.Presentation.Battle
 
             if (cards.PlacingCard == null)
             {
+                return;
+            }
+
+            if (cards.PlacingCard.Type == Game.Core.Data.CardType.Path)
+            {
+                var bestPlan = BestPathPlan(cards.PlacingCard);
+                if (bestPlan == null || !cards.PlayPath(bestPlan))
+                {
+                    cards.StashPlacingCard();
+                }
+
                 return;
             }
 
@@ -279,6 +309,21 @@ namespace Game.Presentation.Battle
             {
                 cards.Play(best);
             }
+        }
+
+        /// <summary>The placement that lengthens the road the most (the first one on ties), or null.</summary>
+        private Game.Core.Paths.PathPlan BestPathPlan(Game.Core.Data.CardDefinition card)
+        {
+            Game.Core.Paths.PathPlan best = null;
+            foreach (var plan in _session.Paths.FindPlacements(card))
+            {
+                if (best == null || plan.LengthGain > best.LengthGain)
+                {
+                    best = plan;
+                }
+            }
+
+            return best;
         }
 
         private int RoadAround(GridCoord center)

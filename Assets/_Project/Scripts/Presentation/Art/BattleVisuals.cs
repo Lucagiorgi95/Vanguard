@@ -16,6 +16,9 @@ namespace Game.Presentation.Art
         public Material placementValid;
         public Material placementInvalid;
 
+        [Tooltip("Road cells a Path card would remove (preview).")]
+        public Material placementRemoved;
+
         [Header("VFX prefabs (ParticleSystem on the root)")]
         public GameObject impactVfx;
         public GameObject deathVfx;
@@ -71,5 +74,18 @@ namespace Game.Presentation.Art
         [Header("Placement")]
         [Tooltip("Height of the placement marker above the ground.")]
         public float placementMarkerHeight = 0.02f;
+
+        [Header("Flying enemies and bridges")]
+        [Tooltip("Height of flying enemies above the ground.")]
+        public float flyerHeight = 1.3f;
+
+        [Tooltip("Height of the bridge deck walked on by ground enemies.")]
+        public float bridgeDeckHeight = 0.3f;
+
+        [Tooltip("Vertical speed (units/s) when ground enemies step on or off a bridge.")]
+        public float bridgeClimbSpeed = 1.5f;
+
+        [Tooltip("Name of the child that is kept on the ground under a flying enemy.")]
+        public string flyerShadowName = "Shadow";
     }
 }

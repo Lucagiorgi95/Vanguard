@@ -188,6 +188,9 @@ namespace Game.Core.Data
         /// <summary>Slab under the whole grid (1x1 model stretched to the map size); shows through the tile gaps.</summary>
         [JsonProperty(Required = Required.Always)]
         public string Board { get; set; }
+
+        /// <summary>Bridge deck (Path cards, M4), modelled along +Z; optional, falls back to the road tile.</summary>
+        public string Bridge { get; set; }
     }
 
     /// <summary>Tilted RTS-style camera tuning. Distances are in world units (1 unit = 1 cell).</summary>
@@ -471,8 +474,42 @@ namespace Game.Core.Data
         /// <summary>Upgrade cards: the bonus.</summary>
         public UpgradeDefinition Upgrade { get; set; }
 
-        /// <summary>Upgrade cards: how many times the card can be taken in one battle (0 = no limit).</summary>
+        /// <summary>Path cards: the road change.</summary>
+        public PathCardDefinition Path { get; set; }
+
+        /// <summary>Upgrade and Path cards: how many times the card can be played in one battle (0 = no limit).</summary>
         public int MaxStacks { get; set; }
+    }
+
+    public enum PathKind
+    {
+        /// <summary>Replaces a straight stretch with a longer loop beside it.</summary>
+        Detour = 0,
+
+        /// <summary>Adds a loop beside a straight stretch and keeps the stretch: enemies alternate between the two.</summary>
+        Junction = 1,
+
+        /// <summary>A detour raised on a bridge: it can pass over obstacles and over other roads.</summary>
+        Bridge = 2,
+    }
+
+    /// <summary>
+    /// Shape of a Path card. The card works on <c>span</c> straight road cells (odd: the hovered cell is the middle);
+    /// the new loop runs <c>depth</c> cells beside them, so the road gets 2 x depth cells longer.
+    /// </summary>
+    public sealed class PathCardDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public PathKind Kind { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int Span { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int Depth { get; set; }
+
+        /// <summary>Cells the road gains: the loop is span + 2 x depth long and replaces span cells.</summary>
+        public int ExtraLength => 2 * Depth;
     }
 
     public enum UpgradeScope

@@ -25,6 +25,16 @@
       "upgrade": { "scope": "all", "stat": "critChance", "value": 0.1 } },
     { "id": "card_shrapnel", "nameKey": "card.shrapnel.name", "descriptionKey": "card.shrapnel.desc",
       "type": "upgrade", "rarity": "epic", "maxStacks": 2,
-      "upgrade": { "scope": "tower", "tower": "cannon", "stat": "splashRadius", "value": 0.3 } }
+      "upgrade": { "scope": "tower", "tower": "cannon", "stat": "splashRadius", "value": 0.3 } },
+
+    { "id": "card_detour", "nameKey": "card.detour.name", "descriptionKey": "card.detour.desc",
+      "type": "path", "rarity": "common",
+      "path": { "kind": "detour", "span": 3, "depth": 2 } },
+    { "id": "card_junction", "nameKey": "card.junction.name", "descriptionKey": "card.junction.desc",
+      "type": "path", "rarity": "rare", "maxStacks": 2,
+      "path": { "kind": "junction", "span": 3, "depth": 2 } },
+    { "id": "card_bridge", "nameKey": "card.bridge.name", "descriptionKey": "card.bridge.desc",
+      "type": "path", "rarity": "rare",
+      "path": { "kind": "bridge", "span": 3, "depth": 3 } }
   ]
 }

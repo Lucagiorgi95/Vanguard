@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
+using Game.Core.Mathematics;
+using Game.Core.Paths;
 using Game.Core.Progression;
 using Game.Core.Randomness;
 using Game.Core.Towers;
@@ -34,6 +36,8 @@ namespace Game.Core.Cards
     public struct CardPlayed : IGameEvent
     {
         public CardDefinition Card;
+
+        /// <summary>The tower placed or raised; null for Path cards.</summary>
         public Tower Tower;
 
         /// <summary>True if the card raised an existing tower instead of placing a new one.</summary>
@@ -54,6 +58,9 @@ namespace Game.Core.Cards
 
         /// <summary>An existing tower of the same type gained a level (D12).</summary>
         Upgraded = 2,
+
+        /// <summary>A Path card changed the road.</summary>
+        PathBuilt = 3,
     }
 
     /// <summary>
@@ -71,6 +78,7 @@ namespace Game.Core.Cards
         private readonly IEventBus _bus;
         private readonly UpgradeService _upgrades;
         private readonly BuildService _build;
+        private readonly PathService _paths;
         private readonly List<CardDefinition> _offer = new List<CardDefinition>();
         private readonly List<CardDefinition> _reserve = new List<CardDefinition>();
         private readonly List<CardDefinition> _candidates = new List<CardDefinition>();
@@ -82,7 +90,8 @@ namespace Game.Core.Cards
             IGameRandom random,
             IEventBus bus,
             UpgradeService upgrades,
-            BuildService build)
+            BuildService build,
+            PathService paths)
         {
             _data = data ?? throw new ArgumentNullException(nameof(data));
             _rules = data.Config.Cards;
@@ -91,6 +100,7 @@ namespace Game.Core.Cards
             _bus = bus ?? throw new ArgumentNullException(nameof(bus));
             _upgrades = upgrades ?? throw new ArgumentNullException(nameof(upgrades));
             _build = build ?? throw new ArgumentNullException(nameof(build));
+            _paths = paths ?? throw new ArgumentNullException(nameof(paths));
             RerollsLeft = _rules.RerollsPerBattle;
             _levelUpSubscription = bus.Subscribe<LeveledUp>(_ => GrantPicks(1));
         }
@@ -108,7 +118,7 @@ namespace Game.Core.Cards
 
         public int RerollsLeft { get; private set; }
 
-        /// <summary>The Structure card waiting for a cell, or null.</summary>
+        /// <summary>The Structure or Path card waiting to be placed, or null.</summary>
         public CardDefinition PlacingCard { get; private set; }
 
         public bool HasOffer => _offer.Count > 0;
@@ -155,15 +165,12 @@ namespace Game.Core.Cards
 
             switch (card.Type)
             {
-                case CardType.Structure:
-                    SetPlacingCard(card);
-                    break;
                 case CardType.Upgrade:
                     _upgrades.Apply(card);
                     OpenNextOffer();
                     break;
                 default:
-                    OpenNextOffer(); // Path cards arrive in M4; the validator keeps them out of decks for now.
+                    SetPlacingCard(card); // Structure and Path cards wait to be placed.
                     break;
             }
 
@@ -173,7 +180,7 @@ namespace Game.Core.Cards
         /// <summary>What playing the waiting Structure card on <paramref name="cell"/> would do.</summary>
         public CardPlayResult CheckPlay(GridCoord cell)
         {
-            if (PlacingCard == null)
+            if (PlacingCard == null || PlacingCard.Type != CardType.Structure)
             {
                 return CardPlayResult.Invalid;
             }
@@ -212,7 +219,28 @@ namespace Game.Core.Cards
             return result;
         }
 
-        /// <summary>Puts the waiting Structure card in the reserve (D13). False if the reserve is full.</summary>
+        /// <summary>Where the waiting Path card would go for the pointer (null if no Path card is waiting).</summary>
+        public PathPlan PreviewPath(GridCoord hovered, Vec2 pointer)
+        {
+            return PlacingCard != null && PlacingCard.Type == CardType.Path ? _paths.Resolve(PlacingCard, hovered, pointer) : null;
+        }
+
+        /// <summary>Builds the waiting Path card as planned. False if the plan is not valid or is for another card.</summary>
+        public bool PlayPath(PathPlan plan)
+        {
+            if (PlacingCard == null || plan == null || plan.Card != PlacingCard || !_paths.Apply(plan))
+            {
+                return false;
+            }
+
+            var card = PlacingCard;
+            _bus.Publish(new CardPlayed { Card = card });
+            SetPlacingCard(null);
+            OpenNextOffer();
+            return true;
+        }
+
+        /// <summary>Puts the waiting card in the reserve (D13). False if the reserve is full.</summary>
         public bool StashPlacingCard()
         {
             if (!CanStash)
@@ -331,6 +359,7 @@ namespace Game.Core.Cards
             {
                 case CardType.Structure: return _data.Towers.ContainsKey(card.Tower);
                 case CardType.Upgrade: return _upgrades.CanTake(card);
+                case CardType.Path: return _paths.HasAnyPlacement(card); // Never offer a card that cannot be placed.
                 default: return false;
             }
         }

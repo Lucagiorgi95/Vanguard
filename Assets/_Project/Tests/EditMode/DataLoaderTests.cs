@@ -335,12 +335,24 @@ namespace Game.Tests.Core
         }
 
         [Test]
-        public void PathCards_AreNotSupportedYet()
+        public void PathCardWithoutPathBlock_IsReported()
         {
             var data = TestData.Valid();
             data.Cards["cards"][1]["type"] = "path";
 
-            AssertHasError(data.Load(), DataFiles.Cards, "Path cards arrive in M4");
+            AssertHasError(data.Load(), DataFiles.Cards, "needs a 'path' block");
+        }
+
+        [Test]
+        public void PathShapeProblems_AreReported()
+        {
+            var data = TestData.Valid();
+            data.Cards["cards"][5]["path"]["span"] = 2; // c_detour: even span.
+            data.Cards["cards"][6]["path"]["depth"] = 1; // c_junction: branches would touch.
+
+            var result = data.Load();
+            AssertHasError(result, DataFiles.Cards, "path.span must be odd");
+            AssertHasError(result, DataFiles.Cards, "'c_junction'.path.depth");
         }
 
         [Test]

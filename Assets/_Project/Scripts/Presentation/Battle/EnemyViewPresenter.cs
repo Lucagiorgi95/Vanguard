@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Game.Core.Battle;
 using Game.Core.Events;
+using Game.Core.Grid;
+using Game.Core.Paths;
 using Game.Presentation.Art;
 using UnityEngine;
 
@@ -10,13 +12,20 @@ namespace Game.Presentation.Battle
     /// <summary>
     /// One pooled model per live enemy: taken on EnemySpawned, returned on EnemyRemoved,
     /// moved every frame from the simulation state; flashes and updates its health bar when hit.
+    /// Flying enemies are drawn at flight height with their shadow on the ground; ground enemies climb onto
+    /// bridge decks (and stay under a crossing when they walk along the road beneath it).
     /// </summary>
     public sealed class EnemyViewPresenter : IDisposable
     {
         // Ignore near-zero headings so a model never snaps to a default rotation.
         private const float MinHeadingSqrMagnitude = 0.0001f;
 
+        // Flyer shadows sit just above the ground tiles (whose top is at y = 0).
+        private const float ShadowHeight = 0.01f;
+
         private readonly EnemyService _enemies;
+        private readonly GridMap _grid;
+        private readonly PathService _paths;
         private readonly PrefabPool _pool;
         private readonly BattleVisuals _visuals;
         private readonly Camera _camera;
@@ -25,9 +34,11 @@ namespace Game.Presentation.Battle
         private readonly List<int> _staleIds = new List<int>();
         private readonly IDisposable[] _subscriptions;
 
-        public EnemyViewPresenter(EnemyService enemies, IEventBus bus, PrefabPool pool, BattleVisuals visuals, Camera viewCamera, Transform parent)
+        public EnemyViewPresenter(EnemyService enemies, GridMap grid, PathService paths, IEventBus bus, PrefabPool pool, BattleVisuals visuals, Camera viewCamera, Transform parent)
         {
             _enemies = enemies;
+            _grid = grid;
+            _paths = paths;
             _pool = pool;
             _visuals = visuals;
             _camera = viewCamera;
@@ -61,7 +72,17 @@ namespace Game.Presentation.Battle
                 }
 
                 var view = pair.Value.transform;
-                view.position = WorldMapping.ToWorld(enemy.Position);
+                var position = WorldMapping.ToWorld(enemy.Position);
+                position.y = enemy.IsFlying
+                    ? _visuals.flyerHeight
+                    : Mathf.MoveTowards(view.position.y, GroundHeight(enemy), _visuals.bridgeClimbSpeed * Time.deltaTime);
+                view.position = position;
+                var shadow = pair.Value.Shadow;
+                if (shadow != null)
+                {
+                    shadow.position = new Vector3(position.x, ShadowHeight, position.z);
+                }
+
                 var heading = WorldMapping.ToWorldDirection(enemy.Direction);
                 if (heading.sqrMagnitude > MinHeadingSqrMagnitude)
                 {
@@ -74,6 +95,30 @@ namespace Game.Presentation.Battle
             {
                 Release(id);
             }
+        }
+
+        /// <summary>Deck height on bridges and on crossings walked along the bridge; 0 elsewhere.</summary>
+        private float GroundHeight(Enemy enemy)
+        {
+            var cell = new GridCoord(Mathf.RoundToInt(enemy.Position.X), Mathf.RoundToInt(enemy.Position.Y));
+            if (!_grid.InBounds(cell))
+            {
+                return 0f;
+            }
+
+            var type = _grid.Get(cell);
+            if (type == CellType.Bridge)
+            {
+                return _visuals.bridgeDeckHeight;
+            }
+
+            if (type == CellType.Crossing && _paths.TryGetBridgeAxis(cell, out var horizontal))
+            {
+                var walksHorizontally = Mathf.Abs(enemy.Direction.X) > Mathf.Abs(enemy.Direction.Y);
+                return walksHorizontally == horizontal ? _visuals.bridgeDeckHeight : 0f;
+            }
+
+            return 0f;
         }
 
         public void Dispose()
@@ -96,7 +141,9 @@ namespace Game.Presentation.Battle
 
             var instance = _pool.Get(enemy.Definition.Model, _parent);
             instance.name = $"Enemy {enemy.Id} ({enemy.Definition.Id})";
-            instance.transform.position = WorldMapping.ToWorld(enemy.Position);
+            var spawnPosition = WorldMapping.ToWorld(enemy.Position);
+            spawnPosition.y = enemy.IsFlying ? _visuals.flyerHeight : 0f;
+            instance.transform.position = spawnPosition;
 
             var view = instance.GetComponent<EnemyView>();
             if (view == null)

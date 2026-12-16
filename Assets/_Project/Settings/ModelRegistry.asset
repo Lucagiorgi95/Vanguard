@@ -67,3 +67,7 @@ MonoBehaviour:
     prefab: {fileID: 3767722359086565094, guid: a2d5e4bb7a25a264083ff23775ec5e29, type: 3}
   - id: proj_frost
     prefab: {fileID: 8342199626585786355, guid: 41c548b7546d52a409fc82225298ba54, type: 3}
+  - id: tile_bridge
+    prefab: {fileID: 4625130927404002980, guid: 6e7e850e2c3fcf5479a20033fc18e485, type: 3}
+  - id: enemy_glider
+    prefab: {fileID: 8524417900179530234, guid: 1647fe7f7b4884e4cbac67286bf7cefd, type: 3}

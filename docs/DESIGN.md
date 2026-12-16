@@ -106,19 +106,29 @@ Regole dell'architettura:
 | D24 | La sessione si iscrive al bus condiviso e va chiusa con `Dispose` all'uscita dalla scena | Il bus vive in `GameRoot` per tutta la partita: senza `Dispose` una battaglia vecchia riceverebbe ancora eventi |
 | D25 | `-devAutoPlay` gioca le carte da solo | Permette screenshot e prove automatiche di partite avanzate senza mouse |
 
+### Decisioni tecniche di M4
+
+| # | Decisione | Motivo |
+|---|---|---|
+| D26 | Il Ponte è una Deviazione più ampia che può passare sopra rocce e strade, non una tessera libera | Resta una carta "da piazzare con un clic" come le altre, ma ha un vantaggio chiaro: arriva dove la Deviazione non può |
+| D27 | Le carte Percorso modificano la griglia in Core (`PathService`); la vista ricostruisce solo le celle cambiate (`RoadsChanged`) | Regole testabili senza Unity; nessun ricaricamento della mappa |
+| D28 | Le anse non possono toccare altre strade | Niente scorciatoie involontarie: una carta Percorso allunga sempre il tragitto o lo divide, mai lo accorcia |
+| D29 | Ramo dell'Incrocio a T deciso alla nascita del nemico (variante di percorso), non al bivio | Percorsi deterministici e precalcolati; nessuna decisione durante il movimento |
+| D30 | I volanti usano la stessa coppia spawn-base dei nemici di terra, in linea retta | Niente dati di mappa in più; la minaccia è chiara: la strada lunga non li rallenta |
+
 ## 4. Dati (`Assets/StreamingAssets/Data/`)
 
 Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un formato cambiato non viene letto male in silenzio. Le chiavi JSON sono in camelCase.
 
 | File | Contenuto | Stato |
 |---|---|---|
-| `config.json` | HP della base, modelli delle tessere, telecamera, regole di combattimento (`combat`), ondate (`waves`), torri (`towers.maxLevel`), EXP (`experience`), regole delle carte (`cards`), mazzo iniziale (`starterDeck`), velocità di gioco (`gameSpeed`), torre di prova (`debug.testTowerId`) | M2 |
-| `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp`, `armor` e `magicResist` (0–0,95, facoltativi) | M2 (3 nemici: predone, esploratore, bruto corazzato) |
+| `config.json` | HP della base, modelli delle tessere (anche `tiles.bridge`, il ponte), telecamera, regole di combattimento (`combat`), ondate (`waves`), torri (`towers.maxLevel`), EXP (`experience`), regole delle carte (`cards`), mazzo iniziale (`starterDeck`), velocità di gioco (`gameSpeed`), torre di prova (`debug.testTowerId`) | M2 |
+| `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp`, `armor` e `magicResist` (0–0,95, facoltativi) | M4 (4 nemici: predone, esploratore, bruto corazzato, planatore volante) |
 | `chapters.json` | Capitoli e mappe: dimensioni, `waveSet`, spawn, base, strade, ostacoli | M1 (1 mappa) |
 | `strings_it.json` | Testi dell'interfaccia (`chiave → testo`, formato `string.Format`) | M1 |
 | `towers.json` | Torri: `id`, `nameKey`, `descriptionKey`, `tags`, `targets`, `defaultPriority`, `levels` (uno per livello: `model`, `damage`, `damageType`, `range`, `fireInterval`, `projectileModel`, `projectileSpeed`, `splashRadius`, `critChance`, `critMultiplier`, `effects`) | M3 (Cannone, Torre degli Arcieri, Obelisco del Gelo) |
 | `waves.json` | Set di ondate: `firstWaveDelay`, `timeBetweenWaves`, crescita per ondata, `waves` → `groups` (`enemy`, `count`, `interval`, `delay`, `spawn`) | M2 (5 ondate) |
-| `cards.json` | Carte: `id`, `nameKey`, `descriptionKey` (per i Potenziamenti `{0}` = bonus in %), `type` (`structure`, `upgrade`, `path`), `rarity`, `tower` (Struttura), `upgrade` (`scope`, `tag`, `tower`, `stat`, `value`), `maxStacks` | M3 (3 Strutture, 6 Potenziamenti) |
+| `cards.json` | Carte: `id`, `nameKey`, `descriptionKey` (per i Potenziamenti `{0}` = bonus in %), `type` (`structure`, `upgrade`, `path`), `rarity`, `tower` (Struttura), `upgrade` (`scope`, `tag`, `tower`, `stat`, `value`), `path` (`kind`, `span`, `depth`; descrizione con `{0}` = caselle in più e `{1}` = caselle del tratto), `maxStacks` (Potenziamenti e Percorsi) | M4 (3 Strutture, 6 Potenziamenti, 3 Percorsi) |
 
 ### Mappe
 
@@ -135,7 +145,7 @@ Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un 
 - ID vuoti o duplicati; gli ID delle mappe sono unici in tutti i capitoli.
 - Riferimenti rotti: `debug.testTowerId`, i nemici delle ondate, il `waveSet` di ogni mappa e gli spawn nominati dai gruppi devono esistere. Ogni `nameKey` e `descriptionKey` deve essere in `strings_it.json`.
 - Torri con un numero di livelli diverso da `config.towers.maxLevel`; ondate senza gruppi; gruppi con `count` < 1; effetti con magnitudo fuori range.
-- Carte: Struttura con torre inesistente, Potenziamento senza blocco `upgrade` o con valore fuori range (`critChance` al massimo 1), carte Percorso (fino a M4). Mazzo iniziale vuoto, senza Strutture, con doppioni o con carte inesistenti.
+- Carte: Struttura con torre inesistente, Potenziamento senza blocco `upgrade` o con valore fuori range (`critChance` al massimo 1), carte Percorso senza blocco `path`, con `span` pari o fuori range (1–9), `depth` fuori range (1–6; per l'Incrocio a T almeno 2). Blocchi non pertinenti (`upgrade` su una Struttura, `path` su un Potenziamento…). Mazzo iniziale vuoto, senza Strutture, con doppioni o con carte inesistenti.
 - Valori fuori range.
   - I limiti stanno in `ValidationLimits`: non sono valori di bilanciamento, servono solo a intercettare refusi come una velocità 500 al posto di 5.0.
 - Geometria delle mappe: confini, spawn sul bordo, tratti non diagonali, ostacoli fuori dalla strada, collegamento spawn→base.
@@ -245,7 +255,7 @@ Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 
 
   - I dati delle torri non cambiano: le statistiche effettive si calcolano a ogni richiesta (`UpgradeService.GetStats`).
   - Un colpo già sparato conserva le statistiche che aveva al momento dello sparo.
-- **Percorso:** queste carte arrivano con M4. Fino ad allora il validatore le rifiuta.
+- **Percorso:** vedi la sezione "Carte Percorso".
 
 ### Fusione (M3)
 
@@ -253,6 +263,50 @@ Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 
 - Resta la torre di destinazione, che sale di un livello; quella trascinata sparisce e libera la sua cella.
 - Ogni livello ha un modello proprio: la torre cambia aspetto e compaiono un effetto e la scritta "Lv N".
 - Anche una carta Struttura usata su una torre esistente produce lo stesso cambio di livello.
+
+### Carte Percorso (M4)
+
+Una sola strada, che il giocatore rimodella (D11).
+
+**Forma** (blocco `path` della carta):
+- La carta lavora su un tratto dritto di `span` caselle di strada (dispari: la casella puntata è quella centrale).
+- Costruisce un'ansa a `depth` caselle di distanza dal tratto: parte dalla casella prima del tratto, lo costeggia e rientra nella casella dopo.
+- L'ansa è lunga `span + 2 × depth` caselle; la strada si allunga quindi di `2 × depth`.
+
+| Tipo (`kind`) | Effetto |
+|---|---|
+| `detour` (Deviazione) | Il tratto viene tolto e diventa terreno libero (edificabile) |
+| `junction` (Incrocio a T) | Il tratto resta: due rami. I nemici di terra si alternano: il nemico n° *i* di ogni spawn prende, all'incrocio *j*, il ramo indicato dal bit *j* di *i* (0 = dritto, 1 = ansa). `depth` ≥ 2, così tra i rami resta del terreno |
+| `bridge` (Ponte) | Come la Deviazione, ma l'ansa può passare sopra ostacoli (cella `Bridge`) e scavalcare un'altra strada dritta (cella `Crossing`) |
+
+**Puntamento:**
+- Sopra una casella di strada dritta, l'ansa va dal lato della casella in cui si trova il mouse.
+- Sopra il terreno, si usa la strada dritta più vicina entro `depth` caselle, e l'ansa va verso il mouse.
+
+**Validità:**
+1. Il tratto è strada semplice, dritta e senza diramazioni laterali. Le caselle prima e dopo sono percorribili e non sono incroci di ponte. Il tratto non appartiene a un Incrocio a T.
+2. Ogni casella dell'ansa sta nella mappa ed è terreno libero, senza torre. Fa eccezione il Ponte:
+   - può passare sopra un ostacolo;
+   - può scavalcare una strada dritta, ma solo andando dritto e mai alla prima o all'ultima casella dell'ansa.
+3. L'ansa non tocca altre strade: ogni vicino percorribile di una sua casella è la casella precedente o la successiva (sul ponte, anche la strada scavalcata). Così non nascono scorciatoie.
+4. Dopo la modifica, ogni spawn raggiunge ancora la base.
+
+**Offerta:** una carta Percorso è offerta solo se ha almeno una posizione valida e non ha raggiunto `maxStacks`. Altrimenti il giocatore potrebbe restare bloccato con una carta impiazzabile.
+
+**Ricalcolo:**
+- Dopo la modifica si ricalcolano i percorsi.
+- Ogni nemico di terra già in marcia riparte da dove si trova: verso la casella davanti o verso quella dietro, scegliendo il tragitto più corto fino alla base. Se le ha perse entrambe, va alla casella percorribile più vicina.
+- La posizione resta continua: il nuovo percorso parte dal punto esatto del nemico.
+
+**Incroci di ponte (`Crossing`):** chi ci entra deve uscire nella stessa direzione. Per queste celle lo stato dell'A* è (cella, direzione), per le altre è solo la cella. Su mappe senza ponti la ricerca dà quindi gli stessi percorsi di prima.
+
+### Nemici volanti (M4)
+
+- **Percorso:** i nemici con `movement: air` volano in linea retta dallo spawn alla base e ignorano strade e carte Percorso.
+- **Bersagli:** li colpiscono solo le torri con `targets` `air` o `both` (oggi gli Arcieri). Anche il danno ad area colpisce solo lo strato giusto.
+- **Grafica:**
+  - il modello vola a `flyerHeight` e la sua ombra (figlio `Shadow`) resta a terra;
+  - i proiettili salgono verso di lui mentre si avvicinano.
 
 ### Ritmo del gioco
 
@@ -292,7 +346,7 @@ Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 
 | M1 | Griglia, telecamera, percorso minimo, A*, nemico che arriva alla base, HP della base, DataLoader e validazione | ✅ |
 | M2 | Torre, targeting, proiettili, danni, ondate da JSON, pooling | ✅ |
 | M3 | EXP, level-up, scelta tra 3 carte, fusione | ✅ |
-| M4 | Carte Percorso, ricalcolo del percorso, nemici aerei | — |
+| M4 | Carte Percorso, ricalcolo del percorso, nemici aerei | ✅ |
 | M5 | Deckbuilder, collezione, salvataggio, Torre Mega, abilità attive | — |
 | M6 | Contenuti e bilanciamento | — |
 | M7 | Rifinitura, Kenney kit, impostazioni, build `.exe` | — |

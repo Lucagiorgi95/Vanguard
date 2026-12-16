@@ -9,7 +9,8 @@
     "blocked": "tile_blocked",
     "spawn": "spawn_portal",
     "base": "base_core",
-    "board": "board_base"
+    "board": "board_base",
+    "bridge": "tile_bridge"
   },
   "camera": {
     "panSpeed": 12.0,
@@ -51,7 +52,10 @@
   },
   "starterDeck": [
     "card_cannon", "card_archers", "card_frost",
-    "card_black_powder", "card_lookout_lenses", "card_drill", "card_frostbite", "card_keen_eye", "card_shrapnel"
+    "card_black_powder", "card_lookout_lenses", "card_drill", "card_frostbite", "card_keen_eye", "card_shrapnel",
+    "card_detour",
+    "card_junction",
+    "card_bridge"
   ],
   "gameSpeed": {
     "steps": [1, 2, 3]

@@ -8,12 +8,18 @@ namespace Game.Core.Pathfinding
     /// A* on the grid, 4-connected, uniform cost 1 per step, Manhattan heuristic (admissible, so paths are shortest).
     /// Deterministic: ties are broken by the lower heuristic, then by insertion order,
     /// and neighbours are visited in a fixed order (N, E, S, W).
+    /// Crossing cells (a bridge over a road) can only be left in the direction they were entered:
+    /// for them the search state is (cell, heading); every other cell has a single state.
     /// The instance reuses its buffers: one Pathfinder per thread, no allocations after warm-up.
     /// </summary>
     public sealed class Pathfinder
     {
         private const int Unvisited = -1;
         private const int StepCost = 1;
+
+        // States per cell: one per heading (crossings only) plus one "any heading" state.
+        private const int StatesPerCell = GridCoord.NeighbourCount + 1;
+        private const int AnyHeading = GridCoord.NeighbourCount;
 
         private readonly MinHeap _open = new MinHeap();
         private int[] _costFromStart = Array.Empty<int>();
@@ -22,6 +28,13 @@ namespace Game.Core.Pathfinding
 
         /// <summary>Finds a walkable path from start to goal (both included) and writes it into <paramref name="path"/>.</summary>
         public bool TryFindPath(GridMap map, GridCoord start, GridCoord goal, List<GridCoord> path)
+        {
+            return TryFindPath(map, start, goal, path, GridCoord.NoDirection, null);
+        }
+
+        /// <param name="startHeading">Direction the walker is already moving in (matters if it starts on a crossing).</param>
+        /// <param name="blocked">Optional per-cell mask (index = <see cref="GridMap.ToIndex"/>) of cells to avoid.</param>
+        public bool TryFindPath(GridMap map, GridCoord start, GridCoord goal, List<GridCoord> path, int startHeading, bool[] blocked)
         {
             if (map == null)
             {
@@ -34,16 +47,16 @@ namespace Game.Core.Pathfinding
             }
 
             path.Clear();
-            if (!map.IsWalkable(start) || !map.IsWalkable(goal))
+            if (!IsOpen(map, start, blocked) || !IsOpen(map, goal, blocked))
             {
                 return false;
             }
 
-            PrepareBuffers(map.CellCount);
-            var startIndex = map.ToIndex(start);
+            PrepareBuffers(map.CellCount * StatesPerCell);
             var goalIndex = map.ToIndex(goal);
-            _costFromStart[startIndex] = 0;
-            _open.Push(startIndex, GridCoord.ManhattanDistance(start, goal), GridCoord.ManhattanDistance(start, goal));
+            var startState = StateOf(map, start, startHeading);
+            _costFromStart[startState] = 0;
+            _open.Push(startState, GridCoord.ManhattanDistance(start, goal), GridCoord.ManhattanDistance(start, goal));
 
             while (_open.TryPop(out var current))
             {
@@ -53,37 +66,45 @@ namespace Game.Core.Pathfinding
                 }
 
                 _closed[current] = true;
-                if (current == goalIndex)
+                var currentIndex = current / StatesPerCell;
+                if (currentIndex == goalIndex)
                 {
-                    Reconstruct(map, goalIndex, path);
+                    Reconstruct(map, current, path);
                     return true;
                 }
 
-                var currentCell = map.FromIndex(current);
+                var currentCell = map.FromIndex(currentIndex);
+                var heading = current % StatesPerCell;
+                var onCrossing = map.Get(currentCell) == CellType.Crossing && heading != AnyHeading;
                 for (var direction = 0; direction < GridCoord.NeighbourCount; direction++)
                 {
+                    if (onCrossing && direction != heading)
+                    {
+                        continue; // No turning on a crossing.
+                    }
+
                     var next = currentCell.Neighbour(direction);
-                    if (!map.IsWalkable(next))
+                    if (!IsOpen(map, next, blocked))
                     {
                         continue;
                     }
 
-                    var nextIndex = map.ToIndex(next);
-                    if (_closed[nextIndex])
+                    var nextState = StateOf(map, next, direction);
+                    if (_closed[nextState])
                     {
                         continue;
                     }
 
                     var tentative = _costFromStart[current] + StepCost;
-                    if (tentative >= _costFromStart[nextIndex])
+                    if (tentative >= _costFromStart[nextState])
                     {
                         continue;
                     }
 
-                    _costFromStart[nextIndex] = tentative;
-                    _cameFrom[nextIndex] = current;
+                    _costFromStart[nextState] = tentative;
+                    _cameFrom[nextState] = current;
                     var heuristic = GridCoord.ManhattanDistance(next, goal);
-                    _open.Push(nextIndex, tentative + heuristic, heuristic);
+                    _open.Push(nextState, tentative + heuristic, heuristic);
                 }
             }
 
@@ -96,16 +117,28 @@ namespace Game.Core.Pathfinding
             return TryFindPath(map, start, goal, new List<GridCoord>());
         }
 
-        private void PrepareBuffers(int cellCount)
+        private static bool IsOpen(GridMap map, GridCoord cell, bool[] blocked)
         {
-            if (_costFromStart.Length < cellCount)
+            return map.IsWalkable(cell) && (blocked == null || !blocked[map.ToIndex(cell)]);
+        }
+
+        /// <summary>Crossings remember the heading they were entered with; other cells do not care.</summary>
+        private static int StateOf(GridMap map, GridCoord cell, int heading)
+        {
+            var slot = map.Get(cell) == CellType.Crossing && heading != GridCoord.NoDirection ? heading : AnyHeading;
+            return map.ToIndex(cell) * StatesPerCell + slot;
+        }
+
+        private void PrepareBuffers(int stateCount)
+        {
+            if (_costFromStart.Length < stateCount)
             {
-                _costFromStart = new int[cellCount];
-                _cameFrom = new int[cellCount];
-                _closed = new bool[cellCount];
+                _costFromStart = new int[stateCount];
+                _cameFrom = new int[stateCount];
+                _closed = new bool[stateCount];
             }
 
-            for (var i = 0; i < cellCount; i++)
+            for (var i = 0; i < stateCount; i++)
             {
                 _costFromStart[i] = int.MaxValue;
                 _cameFrom[i] = Unvisited;
@@ -115,11 +148,11 @@ namespace Game.Core.Pathfinding
             _open.Clear();
         }
 
-        private void Reconstruct(GridMap map, int goalIndex, List<GridCoord> path)
+        private void Reconstruct(GridMap map, int goalState, List<GridCoord> path)
         {
-            for (var index = goalIndex; index != Unvisited; index = _cameFrom[index])
+            for (var state = goalState; state != Unvisited; state = _cameFrom[state])
             {
-                path.Add(map.FromIndex(index));
+                path.Add(map.FromIndex(state / StatesPerCell));
             }
 
             path.Reverse();

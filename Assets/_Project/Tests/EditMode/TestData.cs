@@ -65,7 +65,9 @@ namespace Game.Tests
                         { 'id': 'grunt', 'nameKey': 'enemy.grunt', 'model': 'enemy_grunt', 'movement': 'ground',
                           'maxHp': 10, 'speed': 2, 'baseDamage': 3, 'exp': 1 },
                         { 'id': 'tank', 'nameKey': 'enemy.tank', 'model': 'enemy_tank',
-                          'maxHp': 100, 'speed': 1, 'baseDamage': 1, 'exp': 5, 'armor': 0.5 }
+                          'maxHp': 100, 'speed': 1, 'baseDamage': 1, 'exp': 5, 'armor': 0.5 },
+                        { 'id': 'bird', 'nameKey': 'enemy.bird', 'model': 'enemy_bird', 'movement': 'air',
+                          'maxHp': 10, 'speed': 2, 'baseDamage': 1, 'exp': 1 }
                     ]
                 }"),
                 Towers = JObject.Parse(@"{
@@ -91,7 +93,13 @@ namespace Game.Tests
                         { 'id': 'c_crit', 'nameKey': 'card.crit', 'descriptionKey': 'card.desc', 'type': 'upgrade', 'rarity': 'epic',
                           'upgrade': { 'scope': 'tower', 'tower': 'gun', 'stat': 'critChance', 'value': 0.5 } },
                         { 'id': 'c_legend', 'nameKey': 'card.legend', 'descriptionKey': 'card.desc', 'type': 'upgrade', 'rarity': 'legendary',
-                          'upgrade': { 'scope': 'all', 'stat': 'fireRate', 'value': 1 } }
+                          'upgrade': { 'scope': 'all', 'stat': 'fireRate', 'value': 1 } },
+                        { 'id': 'c_detour', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'path', 'rarity': 'common',
+                          'path': { 'kind': 'detour', 'span': 3, 'depth': 2 } },
+                        { 'id': 'c_junction', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'path', 'rarity': 'common', 'maxStacks': 2,
+                          'path': { 'kind': 'junction', 'span': 3, 'depth': 2 } },
+                        { 'id': 'c_bridge', 'nameKey': 'card.path', 'descriptionKey': 'card.desc', 'type': 'path', 'rarity': 'common',
+                          'path': { 'kind': 'bridge', 'span': 3, 'depth': 3 } }
                     ]
                 }"),
                 Waves = JObject.Parse(@"{
@@ -119,7 +127,7 @@ namespace Game.Tests
                 Strings = JObject.Parse(@"{
                     'formatVersion': 1,
                     'language': 'it',
-                    'strings': { 'enemy.grunt': 'Fante', 'enemy.tank': 'Carro', 'tower.gun': 'Fucile', 'tower.gun.desc': 'Spara', 'card.dmg': 'Danno', 'card.range': 'Gittata', 'card.crit': 'Critico', 'card.legend': 'Leggenda', 'card.desc': '+{0}%', 'chapter.c1': 'Capitolo', 'map.m1': 'Mappa', 'hud.hp': 'HP {0}/{1}' }
+                    'strings': { 'enemy.grunt': 'Fante', 'enemy.tank': 'Carro', 'enemy.bird': 'Uccello', 'card.path': 'Percorso', 'tower.gun': 'Fucile', 'tower.gun.desc': 'Spara', 'card.dmg': 'Danno', 'card.range': 'Gittata', 'card.crit': 'Critico', 'card.legend': 'Leggenda', 'card.desc': '+{0}%', 'chapter.c1': 'Capitolo', 'map.m1': 'Mappa', 'hud.hp': 'HP {0}/{1}' }
                 }"),
             };
         }

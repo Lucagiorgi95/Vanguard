@@ -66,11 +66,25 @@ namespace Game.UI
             rarityLabel.text = strings.Get(RarityKey(card.Rarity));
             rarityLabel.color = rarityColor;
             rarityStripe.color = rarityColor;
-            descriptionLabel.text = card.Upgrade != null
-                ? strings.Format(card.DescriptionKey, card.Upgrade.Value * PercentScale)
-                : strings.Get(card.DescriptionKey);
+            descriptionLabel.text = Description(card, strings);
             footerLabel.text = footer ?? string.Empty;
             gameObject.SetActive(true);
+        }
+
+        /// <summary>Upgrade cards: {0} = bonus in %. Path cards: {0} = extra road cells, {1} = cells of the stretch.</summary>
+        private static string Description(CardDefinition card, LocalizationService strings)
+        {
+            if (card.Upgrade != null)
+            {
+                return strings.Format(card.DescriptionKey, card.Upgrade.Value * PercentScale);
+            }
+
+            if (card.Path != null)
+            {
+                return strings.Format(card.DescriptionKey, card.Path.ExtraLength, card.Path.Span);
+            }
+
+            return strings.Get(card.DescriptionKey);
         }
 
         public void Hide()

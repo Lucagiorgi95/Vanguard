@@ -5,6 +5,7 @@ using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
+using Game.Core.Paths;
 using Game.Core.Progression;
 using Game.Core.Randomness;
 using Game.Core.Towers;
@@ -16,7 +17,7 @@ namespace Game.Core.Battle
     /// The presentation layer calls <see cref="Tick"/> with the (scaled) frame time and draws the state.
     /// Tick order: waves spawn → enemies take damage over time and move → towers fire and projectiles land
     /// → dead enemies leave → victory check.
-    /// The simulation does not advance while a card offer is open or a Structure card waits for a cell.
+    /// The simulation does not advance while a card offer is open or a card waits to be placed.
     /// Dispose the session when the battle scene closes: it unsubscribes from the shared event bus.
     /// </summary>
     public sealed class BattleSession : IDisposable
@@ -48,10 +49,11 @@ namespace Game.Core.Battle
             Upgrades = new UpgradeService(bus);
             Build = new BuildService(Grid, bus, data, Upgrades);
             Merge = new MergeService(Build, bus);
+            Paths = new PathService(Grid, Routes, Build, Enemies, bus);
             Combat = new CombatService(bus, Enemies, Build, data.Config.Combat, random);
             Waves = new WaveService(waveSet, map.Spawns, data, Enemies, bus);
             Experience = new ExperienceService(data.Config.Experience, bus);
-            Cards = new CardService(data, deck ?? StarterDeck(data), random, bus, Upgrades, Build);
+            Cards = new CardService(data, deck ?? StarterDeck(data), random, bus, Upgrades, Build, Paths);
         }
 
         public GameData Data => _data;
@@ -75,6 +77,8 @@ namespace Game.Core.Battle
         public UpgradeService Upgrades { get; }
 
         public MergeService Merge { get; }
+
+        public PathService Paths { get; }
 
         public ExperienceService Experience { get; }
 

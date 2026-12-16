@@ -18,6 +18,15 @@ namespace Game.Core.Grid
 
         /// <summary>The player's base; walkable (it is the destination of every route).</summary>
         Base = 4,
+
+        /// <summary>Road raised over an obstacle by a bridge (Path card, M4). Walkable like a road.</summary>
+        Bridge = 5,
+
+        /// <summary>
+        /// A bridge over another road: walkable along both roads, but whoever enters keeps going straight
+        /// (no turning from one road onto the other).
+        /// </summary>
+        Crossing = 6,
     }
 
     /// <summary>Rectangular grid of cells. Pure data: it knows nothing about rendering.</summary>
@@ -45,7 +54,8 @@ namespace Game.Core.Grid
 
         public static bool IsWalkableType(CellType type)
         {
-            return type == CellType.Road || type == CellType.Spawn || type == CellType.Base;
+            return type == CellType.Road || type == CellType.Spawn || type == CellType.Base
+                || type == CellType.Bridge || type == CellType.Crossing;
         }
 
         public bool InBounds(GridCoord cell)

@@ -34,6 +34,47 @@ namespace Game.Core.Grid
             }
         }
 
+        /// <summary>No direction: used for "no heading yet" and for cells that are not neighbours.</summary>
+        public const int NoDirection = -1;
+
+        /// <summary>The cell <paramref name="steps"/> cells away in <paramref name="direction"/> (N, E, S, W).</summary>
+        public GridCoord Offset(int direction, int steps)
+        {
+            switch (direction)
+            {
+                case 0: return new GridCoord(X, Y + steps);
+                case 1: return new GridCoord(X + steps, Y);
+                case 2: return new GridCoord(X, Y - steps);
+                case 3: return new GridCoord(X - steps, Y);
+                default: throw new ArgumentOutOfRangeException(nameof(direction), direction, "Direction must be 0..3.");
+            }
+        }
+
+        public static int Opposite(int direction)
+        {
+            return (direction + 2) % NeighbourCount;
+        }
+
+        /// <summary>True for E/W, false for N/S.</summary>
+        public static bool IsHorizontal(int direction)
+        {
+            return direction == 1 || direction == 3;
+        }
+
+        /// <summary>Direction of the step from <paramref name="from"/> to an orthogonal neighbour, or <see cref="NoDirection"/>.</summary>
+        public static int DirectionBetween(GridCoord from, GridCoord to)
+        {
+            for (var direction = 0; direction < NeighbourCount; direction++)
+            {
+                if (from.Neighbour(direction) == to)
+                {
+                    return direction;
+                }
+            }
+
+            return NoDirection;
+        }
+
         public static int ManhattanDistance(GridCoord a, GridCoord b)
         {
             return Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);

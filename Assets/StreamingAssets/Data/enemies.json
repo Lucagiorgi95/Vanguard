@@ -31,6 +31,16 @@
       "baseDamage": 3,
       "exp": 4,
       "armor": 0.4
+    },
+    {
+      "id": "glider",
+      "nameKey": "enemy.glider.name",
+      "model": "enemy_glider",
+      "movement": "air",
+      "maxHp": 20,
+      "speed": 1.3,
+      "baseDamage": 1,
+      "exp": 2
     }
   ]
 }

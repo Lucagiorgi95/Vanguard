@@ -64,7 +64,7 @@ namespace Game.UI
         private Color upgradeColor = new Color(0.45f, 0.90f, 0.55f);
 
         [SerializeField]
-        private Color pathColor = new Color(0.85f, 0.65f, 0.45f);
+        private Color pathColor = new Color(0.35f, 0.85f, 0.85f);
 
         [Header("Animation")]
         [SerializeField]
@@ -187,6 +187,11 @@ namespace Game.UI
             if (card.Type == CardType.Upgrade && card.MaxStacks > 0)
             {
                 return strings.Format(StacksKey, session.Upgrades.StacksOf(card.Id), card.MaxStacks);
+            }
+
+            if (card.Type == CardType.Path && card.MaxStacks > 0)
+            {
+                return strings.Format(StacksKey, session.Paths.PlaysOf(card), card.MaxStacks);
             }
 
             if (card.Type == CardType.Structure)

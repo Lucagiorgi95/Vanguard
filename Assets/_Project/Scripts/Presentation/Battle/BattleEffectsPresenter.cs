@@ -153,7 +153,7 @@ namespace Game.Presentation.Battle
         {
             var scale = e.SplashRadius > 0f ? e.SplashRadius * 2f * WorldMapping.CellSize : _visuals.singleTargetImpactScale;
             var position = WorldMapping.ToWorld(e.Position);
-            position.y = _visuals.projectileHeight;
+            position.y = e.InAir ? _visuals.flyerHeight : _visuals.projectileHeight;
             Play(_impactPool, position, scale);
         }
 

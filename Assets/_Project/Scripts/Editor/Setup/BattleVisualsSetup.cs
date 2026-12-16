@@ -25,6 +25,7 @@ namespace Game.EditorTools.Setup
         private static readonly Color RangeLine = new Color(1f, 0.95f, 0.6f);
         private static readonly Color PlacementValid = new Color(0.3f, 1f, 0.4f, 0.45f);
         private static readonly Color PlacementInvalid = new Color(1f, 0.25f, 0.2f, 0.45f);
+        private static readonly Color PlacementRemoved = new Color(1f, 0.7f, 0.15f, 0.5f);
 
         private static readonly Color ImpactStart = new Color(1f, 0.75f, 0.3f);
         private static readonly Color ImpactEnd = new Color(0.45f, 0.42f, 0.4f);
@@ -49,6 +50,7 @@ namespace Game.EditorTools.Setup
             visuals.rangeLine = UnlitMaterial("M_RangeLine", RangeLine, false);
             visuals.placementValid = UnlitMaterial("M_PlacementValid", PlacementValid, true);
             visuals.placementInvalid = UnlitMaterial("M_PlacementInvalid", PlacementInvalid, true);
+            visuals.placementRemoved = UnlitMaterial("M_PlacementRemoved", PlacementRemoved, true);
 
             var particleMaterial = ParticleMaterial();
             visuals.impactVfx = ParticlePrefab("vfx_impact", particleMaterial, new BurstSpec

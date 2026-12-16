@@ -19,9 +19,14 @@ namespace Game.Presentation.Battle
         private Camera _camera;
         private float _flashRemaining;
         private bool _initialized;
+        private Transform _shadow;
+
+        /// <summary>Optional child kept on the ground under flying enemies (null if the model has none).</summary>
+        public Transform Shadow => _shadow;
 
         public void Initialize(BattleVisuals visuals, Camera viewCamera)
         {
+            _shadow = transform.Find(visuals.flyerShadowName);
             _camera = viewCamera;
             if (_initialized)
             {

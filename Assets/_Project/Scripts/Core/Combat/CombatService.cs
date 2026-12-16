@@ -21,6 +21,8 @@ namespace Game.Core.Combat
             Position = tower.Position;
             TargetId = target.Id;
             AimPoint = target.Position;
+            Origin = tower.Position;
+            TargetFlying = target.IsFlying;
             IsCritical = isCritical;
         }
 
@@ -33,6 +35,9 @@ namespace Game.Core.Combat
 
         public TargetLayer Layer { get; }
 
+        /// <summary>Where the shot left the tower.</summary>
+        public Vec2 Origin { get; }
+
         public Vec2 Position { get; internal set; }
 
         public int TargetId { get; }
@@ -41,6 +46,9 @@ namespace Game.Core.Combat
         public Vec2 AimPoint { get; internal set; }
 
         public bool IsCritical { get; }
+
+        /// <summary>The target flies: views raise the shot towards it.</summary>
+        public bool TargetFlying { get; }
 
         public float Damage => IsCritical ? Stats.Damage * Stats.Level.CritMultiplier : Stats.Damage;
     }
@@ -57,6 +65,9 @@ namespace Game.Core.Combat
 
         /// <summary>0 for single-target shots.</summary>
         public float SplashRadius;
+
+        /// <summary>The shot was aimed at a flying enemy (the impact happens in the air).</summary>
+        public bool InAir;
     }
 
     public struct ProjectileRemoved : IGameEvent
@@ -173,6 +184,7 @@ namespace Game.Core.Combat
                 ProjectileId = projectile.Id,
                 Position = projectile.AimPoint,
                 SplashRadius = stats.SplashRadius,
+                InAir = projectile.TargetFlying,
             });
 
             _hitBuffer.Clear();
