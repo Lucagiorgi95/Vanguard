@@ -10,6 +10,8 @@ namespace Game.Presentation.Battle
     /// <summary>Pooled projectile models that follow the simulated projectiles.</summary>
     public sealed class ProjectileViewPresenter : IDisposable
     {
+        private const float MinHeadingSqrMagnitude = 0.000001f;
+
         private readonly PrefabPool _pool;
         private readonly BattleVisuals _visuals;
         private readonly Transform _parent;
@@ -33,7 +35,7 @@ namespace Game.Presentation.Battle
         {
             foreach (var view in _views.Values)
             {
-                view.Instance.transform.position = ToWorld(view.Projectile);
+                Place(view.Instance.transform, view.Projectile);
             }
         }
 
@@ -51,8 +53,8 @@ namespace Game.Presentation.Battle
         private void OnFired(ProjectileFired e)
         {
             var projectile = e.Projectile;
-            var instance = _pool.Get(projectile.Stats.ProjectileModel, _parent);
-            instance.transform.position = ToWorld(projectile);
+            var instance = _pool.Get(projectile.Stats.Level.ProjectileModel, _parent);
+            Place(instance.transform, projectile);
             _views[projectile.Id] = (projectile, instance);
         }
 
@@ -62,6 +64,17 @@ namespace Game.Presentation.Battle
             {
                 _views.Remove(e.ProjectileId);
                 _pool.Release(view.Instance);
+            }
+        }
+
+        /// <summary>Position, and +Z towards the aim point (arrows point where they fly).</summary>
+        private void Place(Transform transform, Projectile projectile)
+        {
+            transform.position = ToWorld(projectile);
+            var heading = WorldMapping.ToWorldDirection(projectile.AimPoint - projectile.Position);
+            if (heading.sqrMagnitude > MinHeadingSqrMagnitude)
+            {
+                transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
             }
         }
 

@@ -34,6 +34,10 @@ MonoBehaviour:
   criticalNumberColor: {r: 1, g: 0.85, b: 0.2, a: 1}
   damageOverTimeColor: {r: 0.6, g: 1, b: 0.4, a: 1}
   damageOverTimeNumberInterval: 0.5
+  levelUpVfxScale: 1.6
+  levelUpTextHeight: 1.4
+  levelUpTextScale: 1.6
+  levelUpTextColor: {r: 1, g: 0.85, b: 0.25, a: 1}
   singleTargetImpactScale: 0.5
   rangeLineWidth: 0.05
   rangeLineSegments: 64

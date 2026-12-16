@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using Game.Core.Cards;
 using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
+using Game.Core.Progression;
 using Game.Core.Randomness;
 using Game.Core.Towers;
 
@@ -13,12 +16,15 @@ namespace Game.Core.Battle
     /// The presentation layer calls <see cref="Tick"/> with the (scaled) frame time and draws the state.
     /// Tick order: waves spawn → enemies take damage over time and move → towers fire and projectiles land
     /// → dead enemies leave → victory check.
+    /// The simulation does not advance while a card offer is open or a Structure card waits for a cell.
+    /// Dispose the session when the battle scene closes: it unsubscribes from the shared event bus.
     /// </summary>
-    public sealed class BattleSession
+    public sealed class BattleSession : IDisposable
     {
         private readonly GameData _data;
 
-        public BattleSession(GameData data, MapDefinition map, IEventBus bus, IGameRandom random)
+        /// <param name="deck">Cards drawn at level-up; null = config.starterDeck.</param>
+        public BattleSession(GameData data, MapDefinition map, IEventBus bus, IGameRandom random, IReadOnlyList<CardDefinition> deck = null)
         {
             _data = data ?? throw new ArgumentNullException(nameof(data));
             Map = map ?? throw new ArgumentNullException(nameof(map));
@@ -39,10 +45,16 @@ namespace Game.Core.Battle
 
             Base = new BaseHealth(data.Config.Base.MaxHp, bus);
             Enemies = new EnemyService(bus, Routes, Base, data.Config.Combat);
-            Build = new BuildService(Grid, bus, data);
+            Upgrades = new UpgradeService(bus);
+            Build = new BuildService(Grid, bus, data, Upgrades);
+            Merge = new MergeService(Build, bus);
             Combat = new CombatService(bus, Enemies, Build, data.Config.Combat, random);
             Waves = new WaveService(waveSet, map.Spawns, data, Enemies, bus);
+            Experience = new ExperienceService(data.Config.Experience, bus);
+            Cards = new CardService(data, deck ?? StarterDeck(data), random, bus, Upgrades, Build);
         }
+
+        public GameData Data => _data;
 
         public MapDefinition Map { get; }
 
@@ -60,6 +72,14 @@ namespace Game.Core.Battle
 
         public BuildService Build { get; }
 
+        public UpgradeService Upgrades { get; }
+
+        public MergeService Merge { get; }
+
+        public ExperienceService Experience { get; }
+
+        public CardService Cards { get; }
+
         public CombatService Combat { get; }
 
         public WaveService Waves { get; }
@@ -67,6 +87,9 @@ namespace Game.Core.Battle
         public BattleOutcome Outcome { get; private set; }
 
         public bool IsOver => Outcome != BattleOutcome.None;
+
+        /// <summary>True while the player must choose or place a card: the simulation waits.</summary>
+        public bool IsWaitingForPlayer => Cards.IsBlocking;
 
         /// <summary>Total simulated seconds (pauses excluded).</summary>
         public float ElapsedTime { get; private set; }
@@ -76,6 +99,8 @@ namespace Game.Core.Battle
         {
             Events.Publish(new BattleStarted { Session = this });
             Base.PublishState();
+            Experience.PublishState();
+            Cards.GrantPicks(_data.Config.Experience.StartingPicks);
         }
 
         public void Tick(float deltaTime)
@@ -85,7 +110,7 @@ namespace Game.Core.Battle
                 throw new ArgumentOutOfRangeException(nameof(deltaTime), deltaTime, "Time cannot flow backwards.");
             }
 
-            if (IsOver)
+            if (IsOver || IsWaitingForPlayer)
             {
                 return;
             }
@@ -106,6 +131,26 @@ namespace Game.Core.Battle
             }
 
             return Enemies.Spawn(definition, spawnId);
+        }
+
+        public void Dispose()
+        {
+            Experience.Dispose();
+            Cards.Dispose();
+        }
+
+        private static List<CardDefinition> StarterDeck(GameData data)
+        {
+            var deck = new List<CardDefinition>();
+            foreach (var id in data.Config.StarterDeck)
+            {
+                if (data.Cards.TryGetValue(id, out var card))
+                {
+                    deck.Add(card);
+                }
+            }
+
+            return deck;
         }
 
         private void CheckOutcome()

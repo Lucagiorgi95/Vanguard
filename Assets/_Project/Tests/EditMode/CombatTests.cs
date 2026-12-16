@@ -117,14 +117,34 @@ namespace Game.Tests.Core
 
         protected BattleSession Session { get; private set; }
 
-        protected void CreateSession(System.Action<TestData> edit = null)
+        /// <param name="deck">Card ids of the deck; null = the starter deck of the test data.</param>
+        protected void CreateSession(System.Action<TestData> edit = null, string[] deck = null, int seed = 7)
         {
             var data = TestData.Valid();
             edit?.Invoke(data);
             var result = data.Load();
             Assert.IsTrue(result.Succeeded, result.Report.ToString());
+            Data = result.Data;
             Bus = new EventBus();
-            Session = new BattleSession(result.Data, result.Data.Maps["m1"], Bus, new SeededRandom(7));
+            List<CardDefinition> cards = null;
+            if (deck != null)
+            {
+                cards = new List<CardDefinition>();
+                foreach (var id in deck)
+                {
+                    cards.Add(result.Data.Cards[id]);
+                }
+            }
+
+            Session = new BattleSession(result.Data, result.Data.Maps["m1"], Bus, new SeededRandom(seed), cards);
+        }
+
+        protected GameData Data { get; private set; }
+
+        [TearDown]
+        public void DisposeSession()
+        {
+            Session?.Dispose();
         }
 
         protected void Run(float seconds, float step = 0.05f)

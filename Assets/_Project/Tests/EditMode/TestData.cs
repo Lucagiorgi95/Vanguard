@@ -9,6 +9,8 @@ namespace Game.Tests
     /// (e.g. <c>data.Enemies["enemies"][0]["speed"] = 500</c>) and check the report.
     /// Map "m1" is 6x6: spawn west [0,3], base east [5,3], straight road along y = 3, wave set "w1".
     /// Tower "gun" has 2 levels (config.towers.maxLevel = 2), single target, no crit.
+    /// Deck: c_gun (structure), c_dmg (+50% damage, max 2), c_range (+50% range, physical), c_crit (+0.5 crit, gun),
+    /// c_legend (legendary: weight 0, never offered). Levels need 100 EXP (+10 per level); no starting picks.
     /// </summary>
     public sealed class TestData
     {
@@ -50,6 +52,10 @@ namespace Game.Tests
                     'combat': { 'maxDamageReduction': 0.9, 'projectileHitRadius': 0.1 },
                     'waves': { 'earlyCallExpPerSecond': 1 },
                     'towers': { 'maxLevel': 2 },
+                    'experience': { 'firstLevelExp': 100, 'expIncreasePerLevel': 10, 'startingPicks': 0 },
+                    'cards': { 'offerSize': 3, 'rerollsPerBattle': 2, 'reserveSlots': 1, 'cardMergeMode': 'placeOrUpgrade',
+                               'rarityWeights': { 'common': 1, 'rare': 1, 'epic': 1, 'legendary': 0 } },
+                    'starterDeck': [ 'c_gun', 'c_dmg', 'c_range', 'c_crit', 'c_legend' ],
                     'gameSpeed': { 'steps': [1, 2, 3] },
                     'debug': { 'testTowerId': 'gun' }
                 }"),
@@ -74,7 +80,20 @@ namespace Game.Tests
                           ] }
                     ]
                 }"),
-                Cards = JObject.Parse("{ 'formatVersion': 1, 'cards': [] }"),
+                Cards = JObject.Parse(@"{
+                    'formatVersion': 1,
+                    'cards': [
+                        { 'id': 'c_gun', 'nameKey': 'tower.gun', 'descriptionKey': 'tower.gun.desc', 'type': 'structure', 'rarity': 'common', 'tower': 'gun' },
+                        { 'id': 'c_dmg', 'nameKey': 'card.dmg', 'descriptionKey': 'card.desc', 'type': 'upgrade', 'rarity': 'common', 'maxStacks': 2,
+                          'upgrade': { 'scope': 'all', 'stat': 'damage', 'value': 0.5 } },
+                        { 'id': 'c_range', 'nameKey': 'card.range', 'descriptionKey': 'card.desc', 'type': 'upgrade', 'rarity': 'rare',
+                          'upgrade': { 'scope': 'tag', 'tag': 'physical', 'stat': 'range', 'value': 0.5 } },
+                        { 'id': 'c_crit', 'nameKey': 'card.crit', 'descriptionKey': 'card.desc', 'type': 'upgrade', 'rarity': 'epic',
+                          'upgrade': { 'scope': 'tower', 'tower': 'gun', 'stat': 'critChance', 'value': 0.5 } },
+                        { 'id': 'c_legend', 'nameKey': 'card.legend', 'descriptionKey': 'card.desc', 'type': 'upgrade', 'rarity': 'legendary',
+                          'upgrade': { 'scope': 'all', 'stat': 'fireRate', 'value': 1 } }
+                    ]
+                }"),
                 Waves = JObject.Parse(@"{
                     'formatVersion': 1,
                     'waveSets': [
@@ -100,7 +119,7 @@ namespace Game.Tests
                 Strings = JObject.Parse(@"{
                     'formatVersion': 1,
                     'language': 'it',
-                    'strings': { 'enemy.grunt': 'Fante', 'enemy.tank': 'Carro', 'tower.gun': 'Fucile', 'tower.gun.desc': 'Spara', 'chapter.c1': 'Capitolo', 'map.m1': 'Mappa', 'hud.hp': 'HP {0}/{1}' }
+                    'strings': { 'enemy.grunt': 'Fante', 'enemy.tank': 'Carro', 'tower.gun': 'Fucile', 'tower.gun.desc': 'Spara', 'card.dmg': 'Danno', 'card.range': 'Gittata', 'card.crit': 'Critico', 'card.legend': 'Leggenda', 'card.desc': '+{0}%', 'chapter.c1': 'Capitolo', 'map.m1': 'Mappa', 'hud.hp': 'HP {0}/{1}' }
                 }"),
             };
         }

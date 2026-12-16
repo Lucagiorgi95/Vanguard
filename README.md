@@ -5,7 +5,7 @@ Costruisci un mazzo, sconfiggi i nemici per guadagnare EXP e a ogni level-up sce
 
 Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md).
 
-**Stato:** M2 completata. La battaglia di prova ha 5 ondate da `waves.json` e 3 tipi di nemico. Con T piazzi un Cannone, che mira, spara proiettili con danno ad area e uccide i nemici. Ci sono numeri di danno, particelle, velocità x1/x2/x3 e pausa. EXP, carte e fusione arrivano con M3.
+**Stato:** M3 completata. Nella battaglia di prova i nemici danno EXP e a ogni livello scegli 1 carta tra 3. Una carta Struttura piazza una torre (Cannone, Arcieri o Obelisco del Gelo) oppure alza di un livello una torre dello stesso tipo. Le carte Potenziamento migliorano le torri fino a fine battaglia. Trascinando una torre su una uguale le fondi nel livello successivo, fino al 5. Strada modificabile e nemici volanti arrivano con M4.
 
 ## Requisiti
 
@@ -46,20 +46,35 @@ Dettagli di design, formule e decisioni sono in [docs/DESIGN.md](docs/DESIGN.md)
 | Tasto centrale + trascina | Sposta la telecamera |
 | Rotella | Zoom |
 | Q / E | Ruota la telecamera |
-| T | Piazza un Cannone di prova (di nuovo T per annullare) |
-| Clic sinistro | Piazza la torre; fuori dal piazzamento seleziona una torre |
-| Tasto destro / Esc | Annulla il piazzamento o la selezione |
+| Clic sinistro | Durante il piazzamento: gioca la carta. Altrimenti: seleziona una torre |
+| Trascina una torre su una uguale | Fusione: resta una torre del livello successivo |
+| Tasto destro / Esc | Durante il piazzamento: la carta va in riserva. Altrimenti: annulla la selezione |
 | Spazio | Pausa / riprendi |
 | R | Ricomincia la battaglia |
 
 Nell'HUD:
 
-- **Chiama ondata (+N EXP)** fa partire subito l'ondata successiva. Dà 0,5 EXP per ogni secondo saltato, arrotondati per difetto; l'EXP si userà da M3.
+- **Chiama ondata (+N EXP)** fa partire subito l'ondata successiva. Dà 0,5 EXP per ogni secondo saltato, arrotondati per difetto.
+- **Livello e barra EXP** (in alto a sinistra): a ogni livello si apre la scelta delle carte.
+- **Riserva** (in basso a destra): contiene una carta Struttura messa da parte. Cliccala per piazzarla quando vuoi.
 - **x1 / x2 / x3** cambia la velocità del gioco.
 - **Pausa** ferma la simulazione.
 - Il pannello in basso a sinistra mostra la torre selezionata. Il suo pulsante cambia il bersaglio: Primo, Ultimo, Più forte, Più vicino.
 
-Mentre piazzi una torre la simulazione è ferma (decisione D13). Il riquadro verde o rosso indica se la cella è valida e il cerchio mostra la gittata. In M2 le torri si piazzano a volontà con T; da M3 arriveranno dalle carte, e il bilanciamento vero si fa in M6.
+### Carte
+
+- A inizio battaglia scegli 2 carte, poi 1 a ogni livello. Se sali di più livelli insieme, le scelte arrivano una dopo l'altra.
+- **Rimescola** estrae altre 3 carte; hai 3 rimescolamenti per battaglia.
+- Le carte non si consumano: la stessa carta può tornare.
+- Mentre scegli o piazzi una carta il gioco è fermo (D13).
+- **Struttura:**
+  - su una cella libera piazza una torre di livello 1;
+  - su una torre dello stesso tipo la alza di un livello (D12).
+
+  Cella verde: mossa valida; rossa: non valida. Il cerchio mostra la gittata.
+- **Potenziamento:** vale subito e fino a fine battaglia. Ogni carta ha un massimo di prese, indicato sulla carta.
+
+Il mazzo per ora è fisso (`starterDeck` in `config.json`): 3 Strutture e 6 Potenziamenti. Il deckbuilder arriva con M5, il bilanciamento con M6.
 
 ### Se i dati hanno errori
 
@@ -82,7 +97,7 @@ Al Play, ogni problema nei JSON compare in console come `[Data] [file.json] …`
 |---|---|
 | *Tools → Setup → Run All* | Esegue tutti i passi qui sotto, in ordine. Si può ripetere senza rischi. |
 | *Tools → Setup → Project (M0)* | Crea cartelle e scene mancanti, configura Player e Build Settings, importa le risorse di TextMeshPro. Non sovrascrive scene già esistenti. |
-| *Tools → Setup → Placeholder Art* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`): tessere, nemici, i 5 livelli del Cannone, il proiettile. Li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
+| *Tools → Setup → Placeholder Art* | Rigenera materiali e prefab placeholder fatti di primitive (`Prefabs/Placeholder`): tessere, nemici, i 5 livelli di ogni torre (Cannone, Arcieri, Obelisco del Gelo), i proiettili. Li registra in `Settings/ModelRegistry.asset`. Non sostituisce le voci del registro che puntano già a un prefab. |
 | *Tools → Setup → Battle Visuals* | Crea i materiali degli overlay (barre della vita, gittata, cella di piazzamento) e le particelle di impatto e morte. Li collega a `Settings/BattleVisuals.asset`, dove si regolano anche durata del flash, numeri di danno e altri parametri estetici. |
 | *Tools → Setup → Scenes* | Aggiunge il pulsante al menu e prepara la scena Battle (telecamera, luce, bootstrap, HUD). Crea solo gli oggetti mancanti. L'HUD è generato: viene ricreato quando il suo layout cambia versione. |
 
@@ -107,6 +122,7 @@ La logica di gioco non cambia. Un ID senza prefab compare in gioco come un cubo 
 | `-seed 42` | Seme del generatore casuale della battaglia (critici): stessa sequenza a ogni avvio |
 | `-devTowers "5,15;8,6,3"` | Piazza Cannoni di prova nelle celle `x,y` (con livello opzionale) e seleziona l'ultimo |
 | `-devCallWave 1` | Chiama subito la prima ondata |
+| `-devAutoPlay 1` | Gioca da solo le carte: prende sempre la prima e piazza le Strutture vicino alla strada |
 
 ## Build per Windows
 
@@ -132,7 +148,7 @@ Assets/
     Materials/Overlay/     materiali unlit di barre della vita, gittata, piazzamento, particelle
     Prefabs/Vfx/           particelle di impatto e morte generate
     Art/Kenney/            qui va il Kenney Tower Defense Kit (fase 2)
-  StreamingAssets/Data/    contenuti JSON: config, enemies, towers, waves, chapters, strings_it, ...
+  StreamingAssets/Data/    contenuti JSON: config, enemies, towers, cards, waves, chapters, strings_it
 docs/DESIGN.md             design, formule, decisioni
 tools/run-tests.ps1        test da riga di comando
 ```

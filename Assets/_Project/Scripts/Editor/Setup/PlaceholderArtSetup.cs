@@ -43,6 +43,10 @@ namespace Game.EditorTools.Setup
             { "Banner", new Color(0.20f, 0.36f, 0.78f) },
             { "RunnerYellow", new Color(0.95f, 0.80f, 0.20f) },
             { "BruteViolet", new Color(0.46f, 0.30f, 0.56f) },
+            { "Wood", new Color(0.55f, 0.38f, 0.22f) },
+            { "Roof", new Color(0.72f, 0.24f, 0.18f) },
+            { "Ice", new Color(0.66f, 0.89f, 1.00f) },
+            { "IceDeep", new Color(0.33f, 0.58f, 0.92f) },
         };
 
         private static ModelSpec[] CreateModels() => new[]
@@ -112,6 +116,82 @@ namespace Game.EditorTools.Setup
 
             new ModelSpec("proj_cannonball",
                 new Part(PrimitiveType.Sphere, "Iron", Vector3.zero, new Vector3(0.18f, 0.18f, 0.18f))),
+
+            // Archers, levels 1-5: a wooden watchtower that grows taller, gains a roof, a stone plinth,
+            // a banner and gold trim; the crossbow on top (Turret) gets more arms.
+            new ModelSpec("tower_archers_lv1",
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.3f, 0f), new Vector3(0.46f, 0.6f, 0.46f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.63f, 0f), new Vector3(0.62f, 0.06f, 0.62f)),
+                CrossbowBody(0.72f), CrossbowArm(0.72f, 0, "Wood")),
+            new ModelSpec("tower_archers_lv2",
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.38f, 0f), new Vector3(0.48f, 0.76f, 0.48f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.79f, 0f), new Vector3(0.64f, 0.06f, 0.64f)),
+                CrossbowBody(0.88f), CrossbowArm(0.88f, 0, "Wood"),
+                new Part(PrimitiveType.Cube, "Roof", new Vector3(0f, 1.12f, 0f), new Vector3(0.5f, 0.1f, 0.5f), new Vector3(0f, 45f, 0f))),
+            new ModelSpec("tower_archers_lv3",
+                new Part(PrimitiveType.Cube, "Stone", new Vector3(0f, 0.2f, 0f), new Vector3(0.62f, 0.4f, 0.62f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.6f, 0f), new Vector3(0.48f, 0.42f, 0.48f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.84f, 0f), new Vector3(0.66f, 0.06f, 0.66f)),
+                CrossbowBody(0.93f), CrossbowArm(0.93f, 0, "Wood"), CrossbowArm(0.93f, 1, "Wood"),
+                new Part(PrimitiveType.Cube, "Roof", new Vector3(0f, 1.18f, 0f), new Vector3(0.52f, 0.1f, 0.52f), new Vector3(0f, 45f, 0f))),
+            new ModelSpec("tower_archers_lv4",
+                new Part(PrimitiveType.Cube, "Stone", new Vector3(0f, 0.25f, 0f), new Vector3(0.64f, 0.5f, 0.64f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.7f, 0f), new Vector3(0.5f, 0.42f, 0.5f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.94f, 0f), new Vector3(0.68f, 0.06f, 0.68f)),
+                CrossbowBody(1.03f), CrossbowArm(1.03f, 0, "Wood"), CrossbowArm(1.03f, 1, "Wood"),
+                new Part(PrimitiveType.Cube, "Roof", new Vector3(0f, 1.28f, 0f), new Vector3(0.56f, 0.1f, 0.56f), new Vector3(0f, 45f, 0f)),
+                new Part(PrimitiveType.Cube, "Roof", new Vector3(0f, 1.38f, 0f), new Vector3(0.34f, 0.1f, 0.34f), new Vector3(0f, 45f, 0f)),
+                new Part(PrimitiveType.Cube, "Banner", new Vector3(0.28f, 0.6f, 0.26f), new Vector3(0.04f, 0.3f, 0.16f))),
+            new ModelSpec("tower_archers_lv5",
+                new Part(PrimitiveType.Cube, "Stone", new Vector3(0f, 0.3f, 0f), new Vector3(0.66f, 0.6f, 0.66f)),
+                new Part(PrimitiveType.Cube, "Gold", new Vector3(0f, 0.62f, 0f), new Vector3(0.7f, 0.05f, 0.7f)),
+                new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, 0.84f, 0f), new Vector3(0.52f, 0.42f, 0.52f)),
+                new Part(PrimitiveType.Cube, "Gold", new Vector3(0f, 1.08f, 0f), new Vector3(0.7f, 0.06f, 0.7f)),
+                CrossbowBody(1.17f), CrossbowArm(1.17f, 0, "Gold"), CrossbowArm(1.17f, 1, "Gold"), CrossbowArm(1.17f, 2, "Gold"),
+                new Part(PrimitiveType.Cube, "Roof", new Vector3(0f, 1.42f, 0f), new Vector3(0.58f, 0.1f, 0.58f), new Vector3(0f, 45f, 0f)),
+                new Part(PrimitiveType.Cube, "Roof", new Vector3(0f, 1.52f, 0f), new Vector3(0.36f, 0.1f, 0.36f), new Vector3(0f, 45f, 0f)),
+                new Part(PrimitiveType.Cube, "Gold", new Vector3(0f, 1.62f, 0f), new Vector3(0.1f, 0.1f, 0.1f), new Vector3(0f, 45f, 0f)),
+                new Part(PrimitiveType.Cube, "Banner", new Vector3(0.29f, 0.7f, 0.27f), new Vector3(0.04f, 0.34f, 0.18f))),
+
+            // Frost obelisk, levels 1-5: an ice crystal on a plinth; more and bigger crystals, then a floating
+            // ring and a golden gem. It has no turret: the obelisk does not turn.
+            new ModelSpec("tower_frost_lv1",
+                new Part(PrimitiveType.Cylinder, "Stone", new Vector3(0f, 0.08f, 0f), new Vector3(0.6f, 0.08f, 0.6f)),
+                Crystal(0f, 0f, 0.22f, 0.6f, "Ice")),
+            new ModelSpec("tower_frost_lv2",
+                new Part(PrimitiveType.Cylinder, "Stone", new Vector3(0f, 0.1f, 0f), new Vector3(0.64f, 0.1f, 0.64f)),
+                Crystal(0f, 0f, 0.24f, 0.72f, "Ice"),
+                Crystal(0.2f, 0.05f, 0.12f, 0.36f, "IceDeep"),
+                Crystal(-0.18f, -0.08f, 0.1f, 0.3f, "IceDeep")),
+            new ModelSpec("tower_frost_lv3",
+                new Part(PrimitiveType.Cube, "Stone", new Vector3(0f, 0.15f, 0f), new Vector3(0.66f, 0.3f, 0.66f)),
+                Crystal(0f, 0f, 0.26f, 0.84f, "Ice", 0.3f),
+                Crystal(0.22f, 0.1f, 0.13f, 0.42f, "IceDeep", 0.3f),
+                Crystal(-0.2f, 0.12f, 0.12f, 0.38f, "IceDeep", 0.3f),
+                Crystal(0.02f, -0.22f, 0.12f, 0.4f, "IceDeep", 0.3f)),
+            new ModelSpec("tower_frost_lv4",
+                new Part(PrimitiveType.Cube, "Stone", new Vector3(0f, 0.18f, 0f), new Vector3(0.7f, 0.36f, 0.7f)),
+                Crystal(0f, 0f, 0.28f, 0.95f, "Ice", 0.36f),
+                Crystal(0.24f, 0.12f, 0.14f, 0.46f, "IceDeep", 0.36f),
+                Crystal(-0.22f, 0.14f, 0.13f, 0.42f, "IceDeep", 0.36f),
+                Crystal(0.02f, -0.24f, 0.13f, 0.44f, "IceDeep", 0.36f),
+                new Part(PrimitiveType.Cylinder, "Ice", new Vector3(0f, 1.02f, 0f), new Vector3(0.62f, 0.015f, 0.62f))),
+            new ModelSpec("tower_frost_lv5",
+                new Part(PrimitiveType.Cylinder, "Stone", new Vector3(0f, 0.2f, 0f), new Vector3(0.78f, 0.2f, 0.78f)),
+                new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 0.41f, 0f), new Vector3(0.8f, 0.02f, 0.8f)),
+                Crystal(0f, 0f, 0.3f, 1.05f, "Ice", 0.42f),
+                Crystal(0.26f, 0.12f, 0.15f, 0.5f, "IceDeep", 0.42f),
+                Crystal(-0.24f, 0.14f, 0.14f, 0.46f, "IceDeep", 0.42f),
+                Crystal(0.04f, -0.26f, 0.14f, 0.48f, "IceDeep", 0.42f),
+                Crystal(-0.12f, -0.2f, 0.1f, 0.34f, "IceDeep", 0.42f),
+                new Part(PrimitiveType.Cylinder, "Gold", new Vector3(0f, 1.15f, 0f), new Vector3(0.7f, 0.015f, 0.7f)),
+                new Part(PrimitiveType.Cube, "Gold", new Vector3(0f, 1.62f, 0f), new Vector3(0.14f, 0.14f, 0.14f), new Vector3(45f, 0f, 45f))),
+
+            new ModelSpec("proj_arrow",
+                new Part(PrimitiveType.Cube, "Wood", Vector3.zero, new Vector3(0.035f, 0.035f, 0.34f)),
+                new Part(PrimitiveType.Cube, "Iron", new Vector3(0f, 0f, 0.18f), new Vector3(0.06f, 0.06f, 0.06f), new Vector3(0f, 0f, 45f))),
+            new ModelSpec("proj_frost",
+                new Part(PrimitiveType.Cube, "Ice", Vector3.zero, new Vector3(0.15f, 0.15f, 0.15f), new Vector3(45f, 0f, 45f))),
         };
 
         /// <summary>Name of the child that TowerViewPresenter turns towards the target.</summary>
@@ -121,6 +201,25 @@ namespace Game.EditorTools.Setup
         private static Part Barrel(float x, float y, float z, float thickness, float halfLength)
         {
             return new Part(PrimitiveType.Cylinder, "Iron", new Vector3(x, y, z), new Vector3(thickness, halfLength, thickness), new Vector3(90f, 0f, 0f), Turret);
+        }
+
+        /// <summary>Crossbow stock on the swivel (Turret group), pointing +Z.</summary>
+        private static Part CrossbowBody(float y)
+        {
+            return new Part(PrimitiveType.Cube, "Wood", new Vector3(0f, y, 0.04f), new Vector3(0.08f, 0.08f, 0.34f), default, Turret);
+        }
+
+        /// <summary>Bow arm number <paramref name="index"/> (0 = lowest, dark; the others use <paramref name="trim"/>).</summary>
+        private static Part CrossbowArm(float y, int index, string trim)
+        {
+            return new Part(PrimitiveType.Cube, index == 0 ? "Dark" : trim, new Vector3(0f, y + 0.02f + index * 0.05f, 0.17f - index * 0.04f),
+                new Vector3(0.36f - index * 0.06f, 0.035f, 0.035f), default, Turret);
+        }
+
+        /// <summary>An upright ice crystal (a cube turned 45°) standing on <paramref name="baseY"/>.</summary>
+        private static Part Crystal(float x, float z, float width, float height, string material, float baseY = 0.16f)
+        {
+            return new Part(PrimitiveType.Cube, material, new Vector3(x, baseY + height * 0.5f, z), new Vector3(width, height, width), new Vector3(0f, 45f, 0f));
         }
 
         private static Part Merlon(float x, float y, float z)

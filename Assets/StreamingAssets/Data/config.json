@@ -37,6 +37,22 @@
   "towers": {
     "maxLevel": 5
   },
+  "experience": {
+    "firstLevelExp": 4,
+    "expIncreasePerLevel": 2,
+    "startingPicks": 2
+  },
+  "cards": {
+    "offerSize": 3,
+    "rerollsPerBattle": 3,
+    "reserveSlots": 1,
+    "cardMergeMode": "placeOrUpgrade",
+    "rarityWeights": { "common": 60, "rare": 28, "epic": 10, "legendary": 2 }
+  },
+  "starterDeck": [
+    "card_cannon", "card_archers", "card_frost",
+    "card_black_powder", "card_lookout_lenses", "card_drill", "card_frostbite", "card_keen_eye", "card_shrapnel"
+  ],
   "gameSpeed": {
     "steps": [1, 2, 3]
   },

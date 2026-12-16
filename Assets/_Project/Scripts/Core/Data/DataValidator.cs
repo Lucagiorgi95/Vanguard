@@ -39,6 +39,15 @@ namespace Game.Core.Data
         public const float MaxGrowthPerWave = 10f;
         public const float MaxEarlyCallExpPerSecond = 100f;
         public const float MaxGameSpeed = 10f;
+        public const int MaxExpPerLevel = 100_000;
+        public const int MaxStartingPicks = 10;
+        public const int MinOfferSize = 1;
+        public const int MaxOfferSize = 5;
+        public const int MaxRerolls = 100;
+        public const int MaxReserveSlots = 5;
+        public const float MaxRarityWeight = 10_000f;
+        public const int MaxCardStacks = 100;
+        public const float MaxUpgradeValue = 10f;
     }
 
     /// <summary>
@@ -59,7 +68,7 @@ namespace Game.Core.Data
             ValidateConfig(data, report);
             ValidateEnemies(data, report);
             ValidateTowers(data, report);
-            ValidateSimpleEntries(data.CardList, c => c.Id, c => c.NameKey, "card", DataFiles.Cards, data, report);
+            ValidateCards(data, report);
             ValidateWaveSets(data, report);
             ValidateChapters(data, report);
         }
@@ -126,11 +135,127 @@ namespace Game.Core.Data
                 CheckRange(config.GameSpeed.Steps[i], float.Epsilon, ValidationLimits.MaxGameSpeed, $"gameSpeed.steps[{i}]", file, report);
             }
 
+            var experience = config.Experience;
+            CheckRange(experience.FirstLevelExp, 1, ValidationLimits.MaxExpPerLevel, "experience.firstLevelExp", file, report);
+            CheckRange(experience.ExpIncreasePerLevel, 0, ValidationLimits.MaxExpPerLevel, "experience.expIncreasePerLevel", file, report);
+            CheckRange(experience.StartingPicks, 0, ValidationLimits.MaxStartingPicks, "experience.startingPicks", file, report);
+
+            var cards = config.Cards;
+            CheckRange(cards.OfferSize, ValidationLimits.MinOfferSize, ValidationLimits.MaxOfferSize, "cards.offerSize", file, report);
+            CheckRange(cards.RerollsPerBattle, 0, ValidationLimits.MaxRerolls, "cards.rerollsPerBattle", file, report);
+            CheckRange(cards.ReserveSlots, 0, ValidationLimits.MaxReserveSlots, "cards.reserveSlots", file, report);
+            var weights = cards.RarityWeights;
+            CheckRange(weights.Common, 0f, ValidationLimits.MaxRarityWeight, "cards.rarityWeights.common", file, report);
+            CheckRange(weights.Rare, 0f, ValidationLimits.MaxRarityWeight, "cards.rarityWeights.rare", file, report);
+            CheckRange(weights.Epic, 0f, ValidationLimits.MaxRarityWeight, "cards.rarityWeights.epic", file, report);
+            CheckRange(weights.Legendary, 0f, ValidationLimits.MaxRarityWeight, "cards.rarityWeights.legendary", file, report);
+
+            ValidateStarterDeck(data, report);
+
             var debug = config.Debug;
             if (string.IsNullOrEmpty(debug.TestTowerId) || !data.Towers.ContainsKey(debug.TestTowerId))
             {
                 report.AddError(file, $"debug.testTowerId '{debug.TestTowerId}' does not match any tower in {DataFiles.Towers}.");
             }
+        }
+
+        private static void ValidateStarterDeck(GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Config;
+            var deck = data.Config.StarterDeck;
+            if (deck.Count == 0)
+            {
+                report.AddError(file, "starterDeck is empty.");
+                return;
+            }
+
+            var seen = new HashSet<string>();
+            var structures = 0;
+            foreach (var id in deck)
+            {
+                if (!seen.Add(id ?? string.Empty))
+                {
+                    report.AddError(file, $"starterDeck lists card '{id}' twice.");
+                }
+
+                if (string.IsNullOrEmpty(id) || !data.Cards.TryGetValue(id, out var card))
+                {
+                    report.AddError(file, $"starterDeck: card '{id}' does not exist in {DataFiles.Cards}.");
+                }
+                else if (card != null && card.Type == CardType.Structure)
+                {
+                    structures++;
+                }
+            }
+
+            if (structures == 0)
+            {
+                report.AddError(file, "starterDeck has no Structure card: the player could never place a tower.");
+            }
+        }
+
+        private static void ValidateCards(GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Cards;
+            CheckUniqueIds(data.CardList, c => c.Id, "card", file, report);
+            foreach (var card in data.CardList)
+            {
+                if (card == null)
+                {
+                    report.AddError(file, "null entry in 'cards'.");
+                    continue;
+                }
+
+                var label = $"card '{card.Id}'";
+                CheckStringKey(card.NameKey, label, file, data, report);
+                CheckStringKey(card.DescriptionKey, $"{label} description", file, data, report);
+                CheckRange(card.MaxStacks, 0, ValidationLimits.MaxCardStacks, $"{label}.maxStacks", file, report);
+                switch (card.Type)
+                {
+                    case CardType.Structure:
+                        if (string.IsNullOrEmpty(card.Tower) || !data.Towers.ContainsKey(card.Tower))
+                        {
+                            report.AddError(file, $"{label}: tower '{card.Tower}' does not exist in {DataFiles.Towers}.");
+                        }
+
+                        if (card.Upgrade != null)
+                        {
+                            report.AddError(file, $"{label}: a Structure card cannot have an 'upgrade'.");
+                        }
+
+                        break;
+                    case CardType.Upgrade:
+                        ValidateUpgrade(card, label, data, report);
+                        break;
+                    default:
+                        report.AddError(file, $"{label}: type '{card.Type}' is not supported yet (Path cards arrive in M4).");
+                        break;
+                }
+            }
+        }
+
+        private static void ValidateUpgrade(CardDefinition card, string label, GameData data, ValidationReport report)
+        {
+            const string file = DataFiles.Cards;
+            var upgrade = card.Upgrade;
+            if (upgrade == null)
+            {
+                report.AddError(file, $"{label}: an Upgrade card needs an 'upgrade' block.");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(card.Tower))
+            {
+                report.AddError(file, $"{label}: 'tower' is only for Structure cards (use upgrade.tower).");
+            }
+
+            if (upgrade.Scope == UpgradeScope.Tower && (string.IsNullOrEmpty(upgrade.Tower) || !data.Towers.ContainsKey(upgrade.Tower)))
+            {
+                report.AddError(file, $"{label}: upgrade.tower '{upgrade.Tower}' does not exist in {DataFiles.Towers}.");
+            }
+
+            var max = upgrade.Stat == UpgradeStat.CritChance ? 1f : ValidationLimits.MaxUpgradeValue;
+            CheckRange(upgrade.Value, float.Epsilon, max, $"{label}.upgrade.value", file, report);
         }
 
         private static void ValidateTowers(GameData data, ValidationReport report)
@@ -278,33 +403,6 @@ namespace Game.Core.Data
                 CheckRange(enemy.Exp, 0, ValidationLimits.MaxEnemyExp, $"{label}.exp", file, report);
                 CheckRange(enemy.Armor, 0f, ValidationLimits.MaxDamageReduction, $"{label}.armor", file, report);
                 CheckRange(enemy.MagicResist, 0f, ValidationLimits.MaxDamageReduction, $"{label}.magicResist", file, report);
-            }
-        }
-
-        private static void ValidateSimpleEntries<T>(
-            IReadOnlyList<T> items,
-            Func<T, string> getId,
-            Func<T, string> getNameKey,
-            string kind,
-            string file,
-            GameData data,
-            ValidationReport report)
-            where T : class
-        {
-            CheckUniqueIds(items, getId, kind, file, report);
-            foreach (var item in items)
-            {
-                if (item == null)
-                {
-                    report.AddError(file, $"null {kind} entry.");
-                    continue;
-                }
-
-                var nameKey = getNameKey(item);
-                if (nameKey != null)
-                {
-                    CheckStringKey(nameKey, $"{kind} '{getId(item)}'", file, data, report);
-                }
             }
         }
 

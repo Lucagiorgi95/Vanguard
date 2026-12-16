@@ -1,4 +1,30 @@
 {
   "formatVersion": 1,
-  "cards": []
+  "cards": [
+    { "id": "card_cannon", "nameKey": "tower.cannon.name", "descriptionKey": "tower.cannon.desc",
+      "type": "structure", "rarity": "common", "tower": "cannon" },
+    { "id": "card_archers", "nameKey": "tower.archers.name", "descriptionKey": "tower.archers.desc",
+      "type": "structure", "rarity": "common", "tower": "archers" },
+    { "id": "card_frost", "nameKey": "tower.frost.name", "descriptionKey": "tower.frost.desc",
+      "type": "structure", "rarity": "rare", "tower": "frost" },
+
+    { "id": "card_black_powder", "nameKey": "card.black_powder.name", "descriptionKey": "card.black_powder.desc",
+      "type": "upgrade", "rarity": "common", "maxStacks": 4,
+      "upgrade": { "scope": "tag", "tag": "physical", "stat": "damage", "value": 0.2 } },
+    { "id": "card_lookout_lenses", "nameKey": "card.lookout_lenses.name", "descriptionKey": "card.lookout_lenses.desc",
+      "type": "upgrade", "rarity": "rare", "maxStacks": 3,
+      "upgrade": { "scope": "all", "stat": "range", "value": 0.12 } },
+    { "id": "card_drill", "nameKey": "card.drill.name", "descriptionKey": "card.drill.desc",
+      "type": "upgrade", "rarity": "rare", "maxStacks": 3,
+      "upgrade": { "scope": "all", "stat": "fireRate", "value": 0.15 } },
+    { "id": "card_frostbite", "nameKey": "card.frostbite.name", "descriptionKey": "card.frostbite.desc",
+      "type": "upgrade", "rarity": "rare", "maxStacks": 3,
+      "upgrade": { "scope": "tag", "tag": "ice", "stat": "damage", "value": 0.35 } },
+    { "id": "card_keen_eye", "nameKey": "card.keen_eye.name", "descriptionKey": "card.keen_eye.desc",
+      "type": "upgrade", "rarity": "epic", "maxStacks": 2,
+      "upgrade": { "scope": "all", "stat": "critChance", "value": 0.1 } },
+    { "id": "card_shrapnel", "nameKey": "card.shrapnel.name", "descriptionKey": "card.shrapnel.desc",
+      "type": "upgrade", "rarity": "epic", "maxStacks": 2,
+      "upgrade": { "scope": "tower", "tower": "cannon", "stat": "splashRadius", "value": 0.3 } }
+  ]
 }

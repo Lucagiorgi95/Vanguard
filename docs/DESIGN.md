@@ -97,19 +97,28 @@ Regole dell'architettura:
 | D20 | Le statistiche di un proiettile si copiano allo sparo | Se la torre si fonde mentre il colpo è in volo, il colpo non cambia |
 | D21 | L'HUD di Battle è generato da `SceneSetup` e porta un marcatore di versione del layout | Un HUD vecchio viene ricreato da capo, senza modificare a mano il YAML della scena |
 
+### Decisioni tecniche di M3
+
+| # | Decisione | Motivo |
+|---|---|---|
+| D22 | Fino al deckbuilder (M5) il mazzo è `config.starterDeck`; `BattleSession` accetta già un mazzo esterno | Quando arriva il deckbuilder non cambia nulla nella battaglia |
+| D23 | La pausa durante scelta e piazzamento è una regola di `BattleSession` (Core), non della presentazione | È testabile, e nessuna vista può farla saltare per errore |
+| D24 | La sessione si iscrive al bus condiviso e va chiusa con `Dispose` all'uscita dalla scena | Il bus vive in `GameRoot` per tutta la partita: senza `Dispose` una battaglia vecchia riceverebbe ancora eventi |
+| D25 | `-devAutoPlay` gioca le carte da solo | Permette screenshot e prove automatiche di partite avanzate senza mouse |
+
 ## 4. Dati (`Assets/StreamingAssets/Data/`)
 
 Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un formato cambiato non viene letto male in silenzio. Le chiavi JSON sono in camelCase.
 
 | File | Contenuto | Stato |
 |---|---|---|
-| `config.json` | HP della base, modelli delle tessere, telecamera, regole di combattimento (`combat`), ondate (`waves`), torri (`towers.maxLevel`), velocità di gioco (`gameSpeed`), torre di prova (`debug.testTowerId`) | M2 |
+| `config.json` | HP della base, modelli delle tessere, telecamera, regole di combattimento (`combat`), ondate (`waves`), torri (`towers.maxLevel`), EXP (`experience`), regole delle carte (`cards`), mazzo iniziale (`starterDeck`), velocità di gioco (`gameSpeed`), torre di prova (`debug.testTowerId`) | M2 |
 | `enemies.json` | Nemici: `id`, `nameKey`, `model`, `movement` (`ground`/`air`), `maxHp`, `speed` (celle/s), `baseDamage`, `exp`, `armor` e `magicResist` (0–0,95, facoltativi) | M2 (3 nemici: predone, esploratore, bruto corazzato) |
 | `chapters.json` | Capitoli e mappe: dimensioni, `waveSet`, spawn, base, strade, ostacoli | M1 (1 mappa) |
 | `strings_it.json` | Testi dell'interfaccia (`chiave → testo`, formato `string.Format`) | M1 |
-| `towers.json` | Torri: `id`, `nameKey`, `descriptionKey`, `tags`, `targets`, `defaultPriority`, `levels` (uno per livello: `model`, `damage`, `damageType`, `range`, `fireInterval`, `projectileModel`, `projectileSpeed`, `splashRadius`, `critChance`, `critMultiplier`, `effects`) | M2 (Cannone) |
+| `towers.json` | Torri: `id`, `nameKey`, `descriptionKey`, `tags`, `targets`, `defaultPriority`, `levels` (uno per livello: `model`, `damage`, `damageType`, `range`, `fireInterval`, `projectileModel`, `projectileSpeed`, `splashRadius`, `critChance`, `critMultiplier`, `effects`) | M3 (Cannone, Torre degli Arcieri, Obelisco del Gelo) |
 | `waves.json` | Set di ondate: `firstWaveDelay`, `timeBetweenWaves`, crescita per ondata, `waves` → `groups` (`enemy`, `count`, `interval`, `delay`, `spawn`) | M2 (5 ondate) |
-| `cards.json` | Elenco vuoto, riempito da M3 | — |
+| `cards.json` | Carte: `id`, `nameKey`, `descriptionKey` (per i Potenziamenti `{0}` = bonus in %), `type` (`structure`, `upgrade`, `path`), `rarity`, `tower` (Struttura), `upgrade` (`scope`, `tag`, `tower`, `stat`, `value`), `maxStacks` | M3 (3 Strutture, 6 Potenziamenti) |
 
 ### Mappe
 
@@ -126,6 +135,7 @@ Ogni file ha `"formatVersion": 1`: il loader rifiuta versioni diverse, così un 
 - ID vuoti o duplicati; gli ID delle mappe sono unici in tutti i capitoli.
 - Riferimenti rotti: `debug.testTowerId`, i nemici delle ondate, il `waveSet` di ogni mappa e gli spawn nominati dai gruppi devono esistere. Ogni `nameKey` e `descriptionKey` deve essere in `strings_it.json`.
 - Torri con un numero di livelli diverso da `config.towers.maxLevel`; ondate senza gruppi; gruppi con `count` < 1; effetti con magnitudo fuori range.
+- Carte: Struttura con torre inesistente, Potenziamento senza blocco `upgrade` o con valore fuori range (`critChance` al massimo 1), carte Percorso (fino a M4). Mazzo iniziale vuoto, senza Strutture, con doppioni o con carte inesistenti.
 - Valori fuori range.
   - I limiti stanno in `ValidationLimits`: non sono valori di bilanciamento, servono solo a intercettare refusi come una velocità 500 al posto di 5.0.
 - Geometria delle mappe: confini, spawn sul bordo, tratti non diagonali, ostacoli fuori dalla strada, collegamento spawn→base.
@@ -193,8 +203,56 @@ Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 
   - Se `spawn` manca, i nemici ruotano tra tutti gli spawn della mappa.
 - **Crescita:** l'ondata `i` (da 0) ha HP × `(1 + hpGrowthPerWave × i) × hpMultiplier` e velocità × `(1 + speedGrowthPerWave × i) × speedMultiplier`.
   - I moltiplicatori della singola ondata servono per ondate speciali, come i boss.
-- **Chiama ondata:** solo durante il conto alla rovescia. Dà `floor(secondi rimasti × waves.earlyCallExpPerSecond)` EXP, comunicati con l'evento `WaveStarted`. Li incasserà il sistema EXP di M3.
+- **Chiama ondata:** solo durante il conto alla rovescia. Dà `floor(secondi rimasti × waves.earlyCallExpPerSecond)` EXP, comunicati con l'evento `WaveStarted` e sommati all'EXP della battaglia.
 - **Vittoria:** tutte le ondate generate, nessun nemico vivo e base in piedi. **Sconfitta:** base a 0 HP.
+
+### EXP e livelli (M3)
+
+- **Fonti di EXP:** i nemici uccisi danno la loro `exp`; "Chiama ondata" dà il bonus di anticipo.
+- **Curva:** per passare dal livello L al livello L+1 servono `firstLevelExp + expIncreasePerLevel × (L − 1)` EXP, cioè 4, 6, 8, 10… con i valori attuali.
+  - L'EXP in eccesso resta, quindi un guadagno grande può dare più livelli insieme: esce un evento `LeveledUp` per ogni livello.
+- A inizio battaglia si ricevono `experience.startingPicks` scelte (2), per piazzare le prime torri prima della prima ondata.
+
+### Carte (M3)
+
+- **Offerta:** ogni livello aggiunge una scelta in coda. Una scelta mostra `cards.offerSize` (3) carte diverse estratte dal mazzo.
+  - L'estrazione è pesata per rarità e senza reinserimento, quindi niente doppioni nella stessa offerta.
+  - Pesi per rarità in `cards.rarityWeights`:
+
+    | Comune | Rara | Epica | Leggendaria |
+    |---|---|---|---|
+    | 60 | 28 | 10 | 2 |
+
+  - Una rarità con peso 0 non esce mai.
+- **Le carte non si consumano.** Un Potenziamento che ha raggiunto il suo `maxStacks` non viene più offerto.
+- **Rimescola:** `cards.rerollsPerBattle` (3) volte per battaglia; ogni rimescolamento estrae un'offerta nuova.
+- **Pausa:** finché un'offerta è aperta o una Struttura aspetta la sua cella, `BattleSession.Tick` non avanza (`IsWaitingForPlayer`). La regola D13 vive in Core ed è testata.
+- **Struttura:**
+  - su una cella libera piazza la torre al livello 1;
+  - con `cardMergeMode: placeOrUpgrade`, su una torre dello stesso tipo sotto il livello massimo la alza di 1 (D12);
+  - con `placeOnly` piazza sempre una torre nuova.
+- **Riserva:** con tasto destro o Esc la Struttura va nella riserva (`cards.reserveSlots` = 1). Se la riserva è piena, la carta va piazzata.
+  - La carta in riserva si riprende quando nessun'altra scelta è in corso.
+- **Potenziamento:** si applica subito e vale fino a fine battaglia.
+  - Ambito: tutte le torri (`all`), un tag (`tag`) o un tipo di torre (`tower`).
+  - Statistica migliorata:
+
+    | Statistica | Effetto |
+    |---|---|
+    | `damage`, `range`, `splashRadius` | × (1 + somma dei bonus) |
+    | `fireRate` | Colpi al secondo × (1 + somma); l'intervallo si divide |
+    | `critChance` | + somma, massimo 1 |
+
+  - I dati delle torri non cambiano: le statistiche effettive si calcolano a ogni richiesta (`UpgradeService.GetStats`).
+  - Un colpo già sparato conserva le statistiche che aveva al momento dello sparo.
+- **Percorso:** queste carte arrivano con M4. Fino ad allora il validatore le rifiuta.
+
+### Fusione (M3)
+
+- Si trascina una torre su un'altra dello stesso tipo e dello stesso livello, sotto il livello massimo.
+- Resta la torre di destinazione, che sale di un livello; quella trascinata sparisce e libera la sua cella.
+- Ogni livello ha un modello proprio: la torre cambia aspetto e compaiono un effetto e la scritta "Lv N".
+- Anche una carta Struttura usata su una torre esistente produce lo stesso cambio di livello.
 
 ### Ritmo del gioco
 
@@ -233,7 +291,7 @@ Con i valori attuali un predone (1,5 celle/s) percorre i 22 passi della mappa 1 
 | M0 | Progetto, pacchetti, assembly, cartelle, scene, event bus, test, Git | ✅ |
 | M1 | Griglia, telecamera, percorso minimo, A*, nemico che arriva alla base, HP della base, DataLoader e validazione | ✅ |
 | M2 | Torre, targeting, proiettili, danni, ondate da JSON, pooling | ✅ |
-| M3 | EXP, level-up, scelta tra 3 carte, fusione | — |
+| M3 | EXP, level-up, scelta tra 3 carte, fusione | ✅ |
 | M4 | Carte Percorso, ricalcolo del percorso, nemici aerei | — |
 | M5 | Deckbuilder, collezione, salvataggio, Torre Mega, abilità attive | — |
 | M6 | Contenuti e bilanciamento | — |

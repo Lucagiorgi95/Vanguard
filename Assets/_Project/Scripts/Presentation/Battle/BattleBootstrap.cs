@@ -15,7 +15,7 @@ namespace Game.Presentation.Battle
     /// <summary>
     /// Wires the Battle scene: builds the session for the chosen map, the views and the camera,
     /// owns the game clock (speed x1/x2/x3, pause) and forwards scaled frame time to the simulation.
-    /// The simulation is also frozen while the player is placing a tower (D13).
+    /// The simulation also waits while the player chooses or places a card (D13).
     /// </summary>
     public sealed class BattleBootstrap : MonoBehaviour
     {
@@ -27,6 +27,12 @@ namespace Game.Presentation.Battle
         // Dev helpers for automated checks: -devTowers "x,y[,level];x,y" places test towers, -devCallWave starts wave 1.
         private const string DevTowersArgument = "-devTowers";
         private const string DevCallWaveArgument = "-devCallWave";
+        private const string DevAutoPlayArgument = "-devAutoPlay";
+
+        // Cells scanned around a candidate cell by the auto-player (roughly a tower's range).
+        private const int DevAutoPlayReach = 2;
+
+        private bool _devAutoPlay;
 
         [SerializeField]
         private ModelRegistry modelRegistry;
@@ -62,7 +68,7 @@ namespace Game.Presentation.Battle
         public bool IsPaused => _paused;
 
         /// <summary>True while the simulation advances (not paused, not placing, battle not over).</summary>
-        public bool IsRunning => _session != null && !_paused && !_session.IsOver && !_placement.IsPlacing;
+        public bool IsRunning => _session != null && !_paused && !_session.IsOver && !_session.IsWaitingForPlayer;
 
         public void CycleSpeed()
         {
@@ -85,17 +91,6 @@ namespace Game.Presentation.Battle
             }
 
             return _session.Waves.CallNextWaveEarly();
-        }
-
-        public void BeginTestTowerPlacement()
-        {
-            if (_session == null || _session.IsOver)
-            {
-                return;
-            }
-
-            var towerId = _root.Data.Config.Debug.TestTowerId;
-            _placement.BeginPlacement(_root.Data.Towers[towerId]);
         }
 
         private void Start()
@@ -139,7 +134,7 @@ namespace Game.Presentation.Battle
             _projectileViews = new ProjectileViewPresenter(_root.Events, _pool, visuals, CreateChild("Projectiles", world));
             _effects = new BattleEffectsPresenter(_root.Events, visuals, viewCamera, CreateChild("Effects", world));
             _placement = new PlacementController(
-                _session.Build, _session.Grid, _root.Events, _input, viewCamera, _pool, visuals, CreateChild("Placement", world));
+                _session, _root.Events, _input, viewCamera, _pool, visuals, CreateChild("Placement", world));
 
             ConfigureCamera(map);
             _session.Start();
@@ -167,16 +162,9 @@ namespace Game.Presentation.Battle
                 TogglePause();
             }
 
-            if (_input.PlaceTestTower.WasPressedThisFrame())
+            if (_devAutoPlay)
             {
-                if (_placement.IsPlacing)
-                {
-                    _placement.CancelPlacement();
-                }
-                else
-                {
-                    BeginTestTowerPlacement();
-                }
+                TickDevAutoPlay();
             }
 
             _placement.Tick();
@@ -203,6 +191,7 @@ namespace Game.Presentation.Battle
         private void OnDestroy()
         {
             _placement?.Dispose();
+            _session?.Dispose();
             _effects?.Dispose();
             _projectileViews?.Dispose();
             _towerViews?.Dispose();
@@ -238,10 +227,76 @@ namespace Game.Presentation.Battle
                 }
             }
 
+            _devAutoPlay = DevCommandLine.TryGetValue(DevAutoPlayArgument, out _);
+
             if (DevCommandLine.TryGetValue(DevCallWaveArgument, out _))
             {
                 _session.Waves.CallNextWaveEarly();
             }
+        }
+
+        /// <summary>
+        /// Dev helper for unattended runs: takes the first card of every offer and plays Structure cards on
+        /// an existing tower of the same type if possible, else on the free cell with the most road around it.
+        /// </summary>
+        private void TickDevAutoPlay()
+        {
+            var cards = _session.Cards;
+            if (cards.HasOffer)
+            {
+                cards.Choose(0);
+            }
+
+            if (cards.PlacingCard == null)
+            {
+                return;
+            }
+
+            var grid = _session.Grid;
+            var best = new GridCoord(-1, -1);
+            var bestScore = -1;
+            for (var y = 0; y < grid.Height; y++)
+            {
+                for (var x = 0; x < grid.Width; x++)
+                {
+                    var cell = new GridCoord(x, y);
+                    var result = cards.CheckPlay(cell);
+                    if (result == Game.Core.Cards.CardPlayResult.Invalid)
+                    {
+                        continue;
+                    }
+
+                    var score = result == Game.Core.Cards.CardPlayResult.Upgraded ? int.MaxValue : RoadAround(cell);
+                    if (score > bestScore)
+                    {
+                        best = cell;
+                        bestScore = score;
+                    }
+                }
+            }
+
+            if (bestScore >= 0)
+            {
+                cards.Play(best);
+            }
+        }
+
+        private int RoadAround(GridCoord center)
+        {
+            var count = 0;
+            for (var dy = -DevAutoPlayReach; dy <= DevAutoPlayReach; dy++)
+            {
+                for (var dx = -DevAutoPlayReach; dx <= DevAutoPlayReach; dx++)
+                {
+                    var cell = new GridCoord(center.X + dx, center.Y + dy);
+                    if (_session.Grid.InBounds(cell) && _session.Grid.IsWalkable(cell))
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            return count;
         }
 
         private static Transform CreateChild(string childName, Transform parent)

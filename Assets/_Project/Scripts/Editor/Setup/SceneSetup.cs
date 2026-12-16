@@ -40,7 +40,7 @@ namespace Game.EditorTools.Setup
         private const string HudName = "HUD";
 
         // Child added to generated HUDs; bump the name when the layout changes so old HUDs get rebuilt.
-        private const string HudLayoutMarker = "_Layout_M2_2";
+        private const string HudLayoutMarker = "_Layout_M3";
         private const float HudMargin = 30f;
         private const float InfoLineHeight = 52f;
         private const float BaseHpFontSize = 40f;
@@ -68,7 +68,7 @@ namespace Game.EditorTools.Setup
         private static readonly Vector2 SmallButtonSize = new Vector2(170f, 70f);
         private static readonly Vector2 SpeedButtonSize = new Vector2(110f, 70f);
         private static readonly Vector2 EndTextSize = new Vector2(1400f, 120f);
-        private static readonly Vector2 TowerPanelSize = new Vector2(560f, 250f);
+        private static readonly Vector2 TowerPanelSize = new Vector2(560f, 300f);
         private static readonly Vector2 TowerLineSize = new Vector2(524f, 44f);
         private static readonly Vector2 TowerDescriptionSize = new Vector2(524f, 70f);
         private static readonly Vector2 PriorityButtonSize = new Vector2(300f, 54f);
@@ -78,6 +78,36 @@ namespace Game.EditorTools.Setup
         private static readonly Color NeutralColor = new Color(0.85f, 0.87f, 0.9f);
         private static readonly Color ButtonTextColor = new Color(0.10f, 0.10f, 0.12f);
         private static readonly Color SecondaryTextColor = new Color(0.75f, 0.78f, 0.82f);
+
+        // EXP bar and reserve.
+        private const float ExpLabelOffsetY = 14f;
+        private const float ReserveOffsetY = 60f;
+        private static readonly Vector2 ExpBarSize = new Vector2(300f, 18f);
+        private static readonly Vector2 ReserveButtonSize = new Vector2(380f, 56f);
+        private static readonly Color ExpBackColor = new Color(0.08f, 0.09f, 0.12f, 0.85f);
+        private static readonly Color ExpFillColor = new Color(0.45f, 0.8f, 1f);
+
+        // Card draft overlay.
+        private const int DraftCardCount = 3;
+        private const float DraftTitleFontSize = 56f;
+        private const float DraftTitleOffsetY = 380f;
+        private const float DraftQueuedGap = 60f;
+        private const float DraftCardsOffsetY = 0f;
+        private const float DraftRerollOffsetY = -340f;
+        private const float CardGap = 48f;
+        private const float CardPadding = 22f;
+        private const float CardStripeHeight = 14f;
+        private const float CardNameHeight = 64f;
+        private const float CardLineHeight = 36f;
+        private const float CardDescriptionHeight = 220f;
+        private const float CardNameFontSize = 34f;
+        private const float CardTextFontSize = 26f;
+        private static readonly Vector2 CardSize = new Vector2(380f, 480f);
+        private static readonly Vector2 RerollButtonSize = new Vector2(320f, 70f);
+        private static readonly Color DraftOverlayColor = new Color(0.02f, 0.03f, 0.06f, 0.72f);
+        private static readonly Color CardColor = new Color(0.13f, 0.15f, 0.2f, 0.97f);
+        private static readonly Color CardHighlightColor = new Color(1f, 0.95f, 0.8f);
+        private static readonly Color CardPressedColor = new Color(0.8f, 0.75f, 0.6f);
 
         private const float ReferenceWidth = 1920f;
         private const float ReferenceHeight = 1080f;
@@ -237,6 +267,21 @@ namespace Game.EditorTools.Setup
                 TextAlignmentOptions.Left, topLeft, topLeft, new Vector2(HudMargin, -HudMargin - InfoLineHeight * 2f), InfoSize);
             AddShadow(baseHp, wave, countdown);
 
+            // Below them: battle level and EXP bar.
+            var level = SetupUtility.CreateText(root, "Level", string.Empty, WaveFontSize,
+                TextAlignmentOptions.Left, topLeft, topLeft, new Vector2(HudMargin, -HudMargin - InfoLineHeight * 3f), InfoSize);
+            AddShadow(level);
+            var expBack = CreateImage(root, "ExpBar", topLeft, new Vector2(HudMargin, -HudMargin - InfoLineHeight * 4f), ExpBarSize, ExpBackColor);
+            var expFill = CreateImage(expBack.transform, "Fill", Vector2.zero, Vector2.zero, Vector2.zero, ExpFillColor);
+            expFill.anchorMin = Vector2.zero;
+            expFill.anchorMax = new Vector2(0f, 1f);
+            expFill.pivot = Vector2.zero;
+            expFill.offsetMin = Vector2.zero;
+            expFill.offsetMax = Vector2.zero;
+            var exp = SetupUtility.CreateText(root, "Exp", string.Empty, HintFontSize, TextAlignmentOptions.Left, topLeft, topLeft,
+                new Vector2(HudMargin + ExpBarSize.x + ButtonGap, -HudMargin - InfoLineHeight * 4f + ExpLabelOffsetY), InfoSize);
+            AddShadow(exp);
+
             // Top centre: call wave; below it the pause banner.
             var topCenter = new Vector2(0.5f, 1f);
             var (callWave, callWaveLabel) = CreateButton(root, "CallWaveButton", topCenter, new Vector2(0f, -HudMargin), CallWaveSize, AccentColor);
@@ -257,6 +302,13 @@ namespace Game.EditorTools.Setup
             AddShadow(hint);
 
             CreateTowerInfoPanel(root);
+
+            // Bottom right, above the hint: the reserve slot.
+            var (reserve, reserveLabel) = CreateButton(root, "ReserveButton", bottomRight,
+                new Vector2(-HudMargin, HudMargin + ReserveOffsetY), ReserveButtonSize, NeutralColor);
+            reserveLabel.fontSize = TowerTextFontSize;
+
+            CreateCardDraft(root, bootstrap);
 
             // End of battle overlay (victory or defeat).
             var panel = new GameObject("EndPanel", typeof(RectTransform), typeof(Image));
@@ -290,6 +342,112 @@ namespace Game.EditorTools.Setup
             SetupUtility.SetReference(hud, "endPanel", panel);
             SetupUtility.SetReference(hud, "endTitle", title);
             SetupUtility.SetReference(hud, "endHint", endHint);
+            SetupUtility.SetReference(hud, "levelLabel", level);
+            SetupUtility.SetReference(hud, "expLabel", exp);
+            SetupUtility.SetReference(hud, "expFill", expFill);
+            SetupUtility.SetReference(hud, "reserveButton", reserve);
+            SetupUtility.SetReference(hud, "reserveLabel", reserveLabel);
+        }
+
+        /// <summary>Level-up overlay: dimmed backdrop, title, three cards, reroll button.</summary>
+        private static void CreateCardDraft(Transform root, BattleBootstrap bootstrap)
+        {
+            var overlay = CreateImage(root, "CardDraft", Vector2.zero, Vector2.zero, Vector2.zero, DraftOverlayColor);
+            overlay.anchorMin = Vector2.zero;
+            overlay.anchorMax = Vector2.one;
+            overlay.offsetMin = Vector2.zero;
+            overlay.offsetMax = Vector2.zero;
+
+            var center = new Vector2(0.5f, 0.5f);
+            var title = SetupUtility.CreateText(overlay, "Title", string.Empty, DraftTitleFontSize,
+                TextAlignmentOptions.Center, center, center, new Vector2(0f, DraftTitleOffsetY), BannerSize);
+            var queued = SetupUtility.CreateText(overlay, "Queued", string.Empty, TowerTextFontSize,
+                TextAlignmentOptions.Center, center, center, new Vector2(0f, DraftTitleOffsetY - DraftQueuedGap), BannerSize);
+            queued.color = SecondaryTextColor;
+            AddShadow(title);
+
+            var cards = new Object[DraftCardCount];
+            for (var i = 0; i < DraftCardCount; i++)
+            {
+                var x = (i - (DraftCardCount - 1) * 0.5f) * (CardSize.x + CardGap);
+                cards[i] = CreateCard(overlay, $"Card{i + 1}", new Vector2(x, DraftCardsOffsetY));
+            }
+
+            var (reroll, rerollLabel) = CreateButton(overlay, "RerollButton", center, new Vector2(0f, DraftRerollOffsetY), RerollButtonSize, NeutralColor);
+            ((RectTransform)reroll.transform).pivot = center;
+            ((RectTransform)reroll.transform).anchoredPosition = new Vector2(0f, DraftRerollOffsetY);
+
+            var view = root.gameObject.AddComponent<CardDraftView>();
+            SetupUtility.SetReference(view, "battle", bootstrap);
+            SetupUtility.SetReference(view, "root", overlay.gameObject);
+            SetupUtility.SetReference(view, "titleLabel", title);
+            SetupUtility.SetReference(view, "queuedLabel", queued);
+            SetupUtility.SetReference(view, "rerollButton", reroll);
+            SetupUtility.SetReference(view, "rerollLabel", rerollLabel);
+            SetupUtility.SetReferenceArray(view, "cards", cards);
+            overlay.gameObject.SetActive(false);
+        }
+
+        private static CardView CreateCard(Transform parent, string name, Vector2 position)
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            var card = CreateImage(parent, name, center, position, CardSize, CardColor);
+            card.pivot = center;
+            card.anchoredPosition = position;
+            var button = card.gameObject.AddComponent<Button>();
+            var colors = button.colors;
+            colors.highlightedColor = CardHighlightColor;
+            colors.pressedColor = CardPressedColor;
+            button.colors = colors;
+
+            var top = new Vector2(0.5f, 1f);
+            var stripe = CreateImage(card, "RarityStripe", top, Vector2.zero, new Vector2(CardSize.x, CardStripeHeight), Color.white);
+            stripe.pivot = top;
+            stripe.anchoredPosition = Vector2.zero;
+
+            var topLeft = new Vector2(0f, 1f);
+            var topRight = new Vector2(1f, 1f);
+            var textWidth = CardSize.x - CardPadding * 2f;
+            var nameLabel = SetupUtility.CreateText(card, "Name", string.Empty, CardNameFontSize, TextAlignmentOptions.Center,
+                top, top, new Vector2(0f, -CardStripeHeight - CardPadding), new Vector2(textWidth, CardNameHeight));
+            nameLabel.fontStyle = FontStyles.Bold;
+            var typeLabel = SetupUtility.CreateText(card, "Type", string.Empty, TowerTextFontSize, TextAlignmentOptions.Left,
+                topLeft, topLeft, new Vector2(CardPadding, -CardStripeHeight - CardPadding - CardNameHeight), new Vector2(textWidth * 0.5f, CardLineHeight));
+            var rarityLabel = SetupUtility.CreateText(card, "Rarity", string.Empty, TowerTextFontSize, TextAlignmentOptions.Right,
+                topRight, topRight, new Vector2(-CardPadding, -CardStripeHeight - CardPadding - CardNameHeight), new Vector2(textWidth * 0.5f, CardLineHeight));
+            var description = SetupUtility.CreateText(card, "Description", string.Empty, CardTextFontSize, TextAlignmentOptions.TopLeft,
+                topLeft, topLeft, new Vector2(CardPadding, -CardStripeHeight - CardPadding * 2f - CardNameHeight - CardLineHeight),
+                new Vector2(textWidth, CardDescriptionHeight));
+            var bottom = new Vector2(0.5f, 0f);
+            var footer = SetupUtility.CreateText(card, "Footer", string.Empty, TowerSmallFontSize, TextAlignmentOptions.Center,
+                bottom, bottom, new Vector2(0f, CardPadding), new Vector2(textWidth, CardLineHeight));
+            footer.color = AccentColor;
+
+            var view = card.gameObject.AddComponent<CardView>();
+            SetupUtility.SetReference(view, "button", button);
+            SetupUtility.SetReference(view, "frame", card.GetComponent<Image>());
+            SetupUtility.SetReference(view, "rarityStripe", stripe.GetComponent<Image>());
+            SetupUtility.SetReference(view, "nameLabel", nameLabel);
+            SetupUtility.SetReference(view, "typeLabel", typeLabel);
+            SetupUtility.SetReference(view, "rarityLabel", rarityLabel);
+            SetupUtility.SetReference(view, "descriptionLabel", description);
+            SetupUtility.SetReference(view, "footerLabel", footer);
+            return view;
+        }
+
+        /// <summary>A plain uGUI Image anchored (and pivoted) at <paramref name="anchor"/>.</summary>
+        private static RectTransform CreateImage(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.pivot = anchor;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            go.GetComponent<Image>().color = color;
+            return rect;
         }
 
         private static void CreateTowerInfoPanel(Transform root)
@@ -315,6 +473,9 @@ namespace Game.EditorTools.Setup
             var description = SetupUtility.CreateText(panel.transform, "Description", string.Empty, TowerSmallFontSize,
                 TextAlignmentOptions.TopLeft, topLeft, topLeft, new Vector2(PanelPadding, -PanelPadding - TowerLineHeight * 2f), TowerDescriptionSize);
             description.color = SecondaryTextColor;
+            var mergeHint = SetupUtility.CreateText(panel.transform, "MergeHint", string.Empty, TowerSmallFontSize,
+                TextAlignmentOptions.TopLeft, topLeft, topLeft, new Vector2(PanelPadding, -PanelPadding - TowerLineHeight * 2f - TowerDescriptionSize.y), TowerLineSize);
+            mergeHint.color = AccentColor;
             var (priority, priorityLabel) = CreateButton(panel.transform, "PriorityButton", bottomLeft,
                 new Vector2(PanelPadding, PanelPadding), PriorityButtonSize, NeutralColor);
             priorityLabel.fontSize = TowerTextFontSize;
@@ -325,6 +486,7 @@ namespace Game.EditorTools.Setup
             SetupUtility.SetReference(info, "levelLabel", level);
             SetupUtility.SetReference(info, "statsLabel", stats);
             SetupUtility.SetReference(info, "descriptionLabel", description);
+            SetupUtility.SetReference(info, "mergeHintLabel", mergeHint);
             SetupUtility.SetReference(info, "priorityButton", priority);
             SetupUtility.SetReference(info, "priorityLabel", priorityLabel);
         }

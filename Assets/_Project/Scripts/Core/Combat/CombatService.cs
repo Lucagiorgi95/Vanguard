@@ -12,11 +12,11 @@ namespace Game.Core.Combat
     /// <summary>A shot in flight. It homes on its target; if the target dies first it lands where the target was.</summary>
     public sealed class Projectile
     {
-        internal Projectile(int id, Tower tower, Enemy target, bool isCritical)
+        internal Projectile(int id, Tower tower, TowerStats stats, Enemy target, bool isCritical)
         {
             Id = id;
             TowerId = tower.Id;
-            Stats = tower.Stats;
+            Stats = stats;
             Layer = tower.Definition.Targets;
             Position = tower.Position;
             TargetId = target.Id;
@@ -29,7 +29,7 @@ namespace Game.Core.Combat
         public int TowerId { get; }
 
         /// <summary>Stats copied at launch: upgrading the tower mid-flight does not change this shot.</summary>
-        public TowerLevelDefinition Stats { get; }
+        public TowerStats Stats { get; }
 
         public TargetLayer Layer { get; }
 
@@ -42,7 +42,7 @@ namespace Game.Core.Combat
 
         public bool IsCritical { get; }
 
-        public float Damage => IsCritical ? Stats.Damage * Stats.CritMultiplier : Stats.Damage;
+        public float Damage => IsCritical ? Stats.Damage * Stats.Level.CritMultiplier : Stats.Damage;
     }
 
     public struct ProjectileFired : IGameEvent
@@ -130,7 +130,7 @@ namespace Game.Core.Combat
 
                 tower.CurrentTargetId = target.Id;
                 var isCritical = stats.CritChance > 0f && _random.NextFloat() < stats.CritChance;
-                var projectile = new Projectile(_nextProjectileId++, tower, target, isCritical);
+                var projectile = new Projectile(_nextProjectileId++, tower, stats, target, isCritical);
                 _projectiles.Add(projectile);
                 _bus.Publish(new ProjectileFired { Projectile = projectile });
 
@@ -151,7 +151,7 @@ namespace Game.Core.Combat
 
                 var toAim = projectile.AimPoint - projectile.Position;
                 var distance = toAim.Length;
-                var step = projectile.Stats.ProjectileSpeed * deltaTime;
+                var step = projectile.Stats.Level.ProjectileSpeed * deltaTime;
                 if (distance > step && distance > _config.ProjectileHitRadius)
                 {
                     projectile.Position += toAim * (step / distance);
@@ -197,12 +197,12 @@ namespace Game.Core.Combat
             foreach (var enemy in _hitBuffer)
             {
                 // Effects first, so an armour break also boosts the hit that applies it.
-                foreach (var effect in stats.Effects)
+                foreach (var effect in stats.Level.Effects)
                 {
                     enemy.Statuses.Apply(effect);
                 }
 
-                _enemies.ApplyDamage(enemy, projectile.Damage, stats.DamageType, projectile.IsCritical, projectile.TowerId);
+                _enemies.ApplyDamage(enemy, projectile.Damage, stats.Level.DamageType, projectile.IsCritical, projectile.TowerId);
             }
         }
     }

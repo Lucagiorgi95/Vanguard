@@ -15,6 +15,8 @@ namespace Game.UI
         private const string LevelKey = "tower.panel.level";
         private const string StatsKey = "tower.panel.stats";
         private const string PriorityKey = "tower.panel.priority";
+        private const string MergeKey = "tower.panel.merge";
+        private const string MaxLevelKey = "tower.panel.maxLevel";
         private const int PriorityCount = 4;
 
         [SerializeField]
@@ -31,6 +33,9 @@ namespace Game.UI
 
         [SerializeField]
         private TMP_Text descriptionLabel;
+
+        [SerializeField]
+        private TMP_Text mergeHintLabel;
 
         [SerializeField]
         private Button priorityButton;
@@ -50,6 +55,8 @@ namespace Game.UI
             {
                 _root.Events.Subscribe<TowerSelected>(e => Show(e.Tower)),
                 _root.Events.Subscribe<TowerSelectionCleared>(_ => Hide()),
+                _root.Events.Subscribe<TowerLevelChanged>(e => Refresh(e.Tower)),
+                _root.Events.Subscribe<UpgradeApplied>(_ => Refresh(_tower)),
             };
             if (priorityButton != null)
             {
@@ -93,7 +100,11 @@ namespace Game.UI
             var strings = _root.Strings;
             nameLabel.text = strings.Get(tower.Definition.NameKey);
             levelLabel.text = strings.Format(LevelKey, tower.Level);
-            statsLabel.text = strings.Format(StatsKey, stats.Damage, stats.Range, 1f / stats.FireInterval);
+            statsLabel.text = strings.Format(StatsKey, stats.Damage, stats.Range, stats.ShotsPerSecond);
+            if (mergeHintLabel != null)
+            {
+                mergeHintLabel.text = tower.Level >= tower.MaxLevel ? strings.Get(MaxLevelKey) : strings.Format(MergeKey, tower.Level);
+            }
             if (descriptionLabel != null)
             {
                 descriptionLabel.text = strings.Get(tower.Definition.DescriptionKey);
@@ -101,6 +112,14 @@ namespace Game.UI
 
             RefreshPriority();
             panel.SetActive(true);
+        }
+
+        private void Refresh(Tower tower)
+        {
+            if (tower != null && tower == _tower)
+            {
+                Show(tower);
+            }
         }
 
         private void Hide()

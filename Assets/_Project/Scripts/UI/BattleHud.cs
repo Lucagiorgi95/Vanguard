@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
 using Game.Core.Battle;
+using Game.Core.Cards;
+using Game.Core.Data;
+using Game.Core.Progression;
 using Game.Presentation.Battle;
 using Game.Presentation.Bootstrap;
 using TMPro;
@@ -27,6 +31,11 @@ namespace Game.UI
         private const string PausedKey = "hud.paused";
         private const string HintKey = "hud.placeHint";
         private const string PlacingKey = "hud.placing";
+        private const string PlacingNoReserveKey = "hud.placingNoReserve";
+        private const string LevelKey = "hud.level";
+        private const string ExpKey = "hud.exp";
+        private const string ReserveKey = "hud.reserve";
+        private const string ReserveEmptyKey = "hud.reserveEmpty";
         private const string DefeatKey = "battle.defeat";
         private const string VictoryKey = "battle.victory";
         private const string RestartHintKey = "battle.restartHint";
@@ -68,6 +77,22 @@ namespace Game.UI
         private TMP_Text hintLabel;
 
         [SerializeField]
+        private TMP_Text levelLabel;
+
+        [SerializeField]
+        private TMP_Text expLabel;
+
+        [SerializeField]
+        [Tooltip("Fill of the EXP bar: its right anchor follows the progress.")]
+        private RectTransform expFill;
+
+        [SerializeField]
+        private Button reserveButton;
+
+        [SerializeField]
+        private TMP_Text reserveLabel;
+
+        [SerializeField]
         private GameObject endPanel;
 
         [SerializeField]
@@ -95,12 +120,16 @@ namespace Game.UI
                 _root.Events.Subscribe<BaseHealthChanged>(OnBaseHealthChanged),
                 _root.Events.Subscribe<BattleEnded>(OnBattleEnded),
                 _root.Events.Subscribe<GameSpeedChanged>(OnGameSpeedChanged),
-                _root.Events.Subscribe<PlacementModeChanged>(e => SetText(hintLabel, e.Active ? PlacingKey : HintKey)),
+                _root.Events.Subscribe<CardPlacementChanged>(OnCardPlacementChanged),
+                _root.Events.Subscribe<ExperienceChanged>(OnExperienceChanged),
+                _root.Events.Subscribe<CardReserveChanged>(e => ShowReserve(e.Reserve)),
+                _root.Events.Subscribe<BattleStarted>(e => ShowReserve(e.Session.Cards.Reserve)),
             };
 
             AddListener(callWaveButton, OnCallWaveClicked);
             AddListener(speedButton, OnSpeedClicked);
             AddListener(pauseButton, OnPauseClicked);
+            AddListener(reserveButton, OnReserveClicked);
         }
 
         private void OnDisable()
@@ -118,6 +147,7 @@ namespace Game.UI
             RemoveListener(callWaveButton, OnCallWaveClicked);
             RemoveListener(speedButton, OnSpeedClicked);
             RemoveListener(pauseButton, OnPauseClicked);
+            RemoveListener(reserveButton, OnReserveClicked);
         }
 
         private void Update()
@@ -195,6 +225,68 @@ namespace Game.UI
             if (battle != null)
             {
                 battle.TogglePause();
+            }
+        }
+
+        private void OnReserveClicked()
+        {
+            if (battle != null && battle.Session != null)
+            {
+                battle.Session.Cards.TakeFromReserve(0);
+            }
+        }
+
+        private void OnCardPlacementChanged(CardPlacementChanged e)
+        {
+            if (hintLabel == null)
+            {
+                return;
+            }
+
+            if (e.Card == null)
+            {
+                hintLabel.text = _root.Strings.Get(HintKey);
+                return;
+            }
+
+            var canStash = battle != null && battle.Session != null && battle.Session.Cards.CanStash;
+            hintLabel.text = _root.Strings.Format(canStash ? PlacingKey : PlacingNoReserveKey, _root.Strings.Get(e.Card.NameKey));
+        }
+
+        private void OnExperienceChanged(ExperienceChanged e)
+        {
+            if (levelLabel != null)
+            {
+                levelLabel.text = _root.Strings.Format(LevelKey, e.Level);
+            }
+
+            if (expLabel != null)
+            {
+                expLabel.text = _root.Strings.Format(ExpKey, e.ExpIntoLevel, e.ExpForNextLevel);
+            }
+
+            if (expFill != null)
+            {
+                var fraction = e.ExpForNextLevel > 0 ? Mathf.Clamp01((float)e.ExpIntoLevel / e.ExpForNextLevel) : 0f;
+                expFill.anchorMax = new Vector2(fraction, expFill.anchorMax.y);
+            }
+        }
+
+        private void ShowReserve(IReadOnlyList<CardDefinition> reserve)
+        {
+            if (reserveButton == null)
+            {
+                return;
+            }
+
+            var slots = battle != null && battle.Session != null ? battle.Session.Cards.ReserveSlots : 0;
+            reserveButton.gameObject.SetActive(slots > 0);
+            reserveButton.interactable = reserve.Count > 0;
+            if (reserveLabel != null)
+            {
+                reserveLabel.text = reserve.Count > 0
+                    ? _root.Strings.Format(ReserveKey, _root.Strings.Get(reserve[0].NameKey))
+                    : _root.Strings.Get(ReserveEmptyKey);
             }
         }
 

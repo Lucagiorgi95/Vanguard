@@ -305,6 +305,66 @@ namespace Game.Tests.Core
             AssertHasError(data.Load(), DataFiles.Enemies, "armor");
         }
 
+        // ------------------------------------------------------------ cards and deck (M3)
+
+        [Test]
+        public void StructureCardWithUnknownTower_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Cards["cards"][0]["tower"] = "ghost";
+
+            AssertHasError(data.Load(), DataFiles.Cards, "tower 'ghost'");
+        }
+
+        [Test]
+        public void UpgradeCardWithoutUpgrade_IsReported()
+        {
+            var data = TestData.Valid();
+            ((JObject)data.Cards["cards"][1]).Remove("upgrade");
+
+            AssertHasError(data.Load(), DataFiles.Cards, "needs an 'upgrade' block");
+        }
+
+        [Test]
+        public void UpgradeValueOutOfRange_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Cards["cards"][3]["upgrade"]["value"] = 2; // Crit chance above 1.
+
+            AssertHasError(data.Load(), DataFiles.Cards, "upgrade.value");
+        }
+
+        [Test]
+        public void PathCards_AreNotSupportedYet()
+        {
+            var data = TestData.Valid();
+            data.Cards["cards"][1]["type"] = "path";
+
+            AssertHasError(data.Load(), DataFiles.Cards, "Path cards arrive in M4");
+        }
+
+        [Test]
+        public void StarterDeckProblems_AreReported()
+        {
+            var data = TestData.Valid();
+            data.Config["starterDeck"] = JArray.Parse("[ 'c_dmg', 'c_dmg', 'ghost' ]");
+
+            var result = data.Load();
+
+            AssertHasError(result, DataFiles.Config, "twice");
+            AssertHasError(result, DataFiles.Config, "'ghost'");
+            AssertHasError(result, DataFiles.Config, "no Structure card");
+        }
+
+        [Test]
+        public void ZeroExpLevel_IsReported()
+        {
+            var data = TestData.Valid();
+            data.Config["experience"]["firstLevelExp"] = 0;
+
+            AssertHasError(data.Load(), DataFiles.Config, "experience.firstLevelExp");
+        }
+
         [Test]
         public void EmptyGameSpeeds_AreReported()
         {

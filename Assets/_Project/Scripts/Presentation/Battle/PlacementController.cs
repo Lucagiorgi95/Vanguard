@@ -1,4 +1,6 @@
 using System;
+using Game.Core.Battle;
+using Game.Core.Cards;
 using Game.Core.Data;
 using Game.Core.Events;
 using Game.Core.Grid;
@@ -12,15 +14,15 @@ namespace Game.Presentation.Battle
 {
     /// <summary>
     /// Mouse interaction with the board.
-    /// Placing: a ghost of the tower follows the pointer over the grid with a green/red cell marker and
-    /// its range; left click places it, right click / Esc cancels. The simulation is paused meanwhile (D13).
-    /// Otherwise: left click on a tower selects it (range shown, info panel opens), click elsewhere or
-    /// right click / Esc clears the selection. Clicks over the UI are ignored.
+    /// Card placement (a Structure card waits for a cell): a ghost follows the pointer with a green/red marker
+    /// and the range; left click plays the card (new tower, or +1 level on a tower of the same type),
+    /// right click / Esc puts it in the reserve. The simulation waits meanwhile (D13).
+    /// Otherwise: click a tower to select it; drag a tower onto an identical one to merge them;
+    /// click elsewhere or right click / Esc clears the selection. Clicks over the UI are ignored.
     /// </summary>
     public sealed class PlacementController : IDisposable
     {
-        private readonly BuildService _build;
-        private readonly GridMap _grid;
+        private readonly BattleSession _session;
         private readonly IEventBus _bus;
         private readonly GameInputActions _input;
         private readonly Camera _camera;
@@ -29,14 +31,17 @@ namespace Game.Presentation.Battle
         private readonly RangeIndicator _range;
         private readonly Transform _marker;
         private readonly MeshRenderer _markerRenderer;
+        private readonly IDisposable _subscription;
 
-        private TowerDefinition _placing;
+        private CardDefinition _card;
         private GameObject _ghost;
         private Tower _selected;
+        private Tower _dragSource;
+        private GridCoord _pressCell;
+        private bool _dragging;
 
         public PlacementController(
-            BuildService build,
-            GridMap grid,
+            BattleSession session,
             IEventBus bus,
             GameInputActions input,
             Camera viewCamera,
@@ -44,8 +49,7 @@ namespace Game.Presentation.Battle
             BattleVisuals visuals,
             Transform parent)
         {
-            _build = build;
-            _grid = grid;
+            _session = session;
             _bus = bus;
             _input = input;
             _camera = viewCamera;
@@ -63,36 +67,13 @@ namespace Game.Presentation.Battle
             _markerRenderer = marker.GetComponent<MeshRenderer>();
             _markerRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             marker.SetActive(false);
+
+            _subscription = bus.Subscribe<CardPlacementChanged>(e => OnCardPlacementChanged(e.Card));
         }
 
-        public bool IsPlacing => _placing != null;
+        public bool IsPlacing => _card != null;
 
         public Tower Selected => _selected;
-
-        public void BeginPlacement(TowerDefinition tower)
-        {
-            CancelPlacement();
-            ClearSelection();
-            _placing = tower;
-            _ghost = _pool.Get(tower.Levels[0].Model);
-            _ghost.name = "PlacementGhost";
-            _bus.Publish(new PlacementModeChanged { Active = true });
-        }
-
-        public void CancelPlacement()
-        {
-            if (_placing == null)
-            {
-                return;
-            }
-
-            _placing = null;
-            _pool.Release(_ghost);
-            _ghost = null;
-            _marker.gameObject.SetActive(false);
-            _range.Hide();
-            _bus.Publish(new PlacementModeChanged { Active = false });
-        }
 
         public void ClearSelection()
         {
@@ -106,14 +87,27 @@ namespace Game.Presentation.Battle
             _bus.Publish(new TowerSelectionCleared());
         }
 
+        public void SelectTower(Tower tower)
+        {
+            _selected = tower;
+            _range.Show(WorldMapping.ToWorld(tower.Cell), tower.Stats.Range);
+            _bus.Publish(new TowerSelected { Tower = tower });
+        }
+
         /// <summary>Call every frame, after the input actions have updated.</summary>
         public void Tick()
         {
-            if (_placing != null)
+            if (_session.IsOver)
+            {
+                HideOverlays();
+                return;
+            }
+
+            if (_card != null)
             {
                 TickPlacing();
             }
-            else
+            else if (!_session.Cards.HasOffer)
             {
                 TickSelection();
             }
@@ -121,75 +115,168 @@ namespace Game.Presentation.Battle
 
         public void Dispose()
         {
-            CancelPlacement();
+            _subscription.Dispose();
+        }
+
+        private void OnCardPlacementChanged(CardDefinition card)
+        {
+            if (_ghost != null)
+            {
+                _pool.Release(_ghost);
+                _ghost = null;
+            }
+
+            _card = card;
+            HideOverlays();
+            if (card == null)
+            {
+                return;
+            }
+
+            ClearSelection();
+            CancelDrag();
+            _ghost = _pool.Get(TowerOf(card).Levels[0].Model);
+            _ghost.name = "PlacementGhost";
+            _ghost.SetActive(false);
+        }
+
+        private TowerDefinition TowerOf(CardDefinition card)
+        {
+            return _session.Data.Towers[card.Tower];
         }
 
         private void TickPlacing()
         {
             if (_input.Cancel.WasPressedThisFrame())
             {
-                CancelPlacement();
+                _session.Cards.StashPlacingCard(); // Refused when the reserve is full: the card stays.
                 return;
             }
 
-            if (!TryGetPointerCell(out var cell) || !_grid.InBounds(cell))
+            if (!TryGetPointerCell(out var cell) || !_session.Grid.InBounds(cell))
             {
-                _ghost.SetActive(false);
-                _marker.gameObject.SetActive(false);
-                _range.Hide();
+                HideOverlays();
                 return;
             }
 
             var world = WorldMapping.ToWorld(cell);
-            var valid = _build.CanPlace(cell) == PlacementResult.Ok;
-            _ghost.SetActive(valid);
+            var result = _session.Cards.CheckPlay(cell);
+            _ghost.SetActive(result == CardPlayResult.Placed);
             _ghost.transform.position = world;
-            _marker.gameObject.SetActive(true);
-            _marker.position = world + Vector3.up * _visuals.placementMarkerHeight;
-            _markerRenderer.sharedMaterial = valid ? _visuals.placementValid : _visuals.placementInvalid;
-            _range.Show(world, _placing.Levels[0].Range);
+            ShowMarker(world, result != CardPlayResult.Invalid);
 
-            if (valid && _input.Confirm.WasPressedThisFrame() && !IsPointerOverUi())
+            var definition = TowerOf(_card);
+            if (result == CardPlayResult.Upgraded && _session.Build.TryGetTowerAt(cell, out var existing))
             {
-                var definition = _placing;
-                CancelPlacement();
-                SelectTower(_build.Place(definition.Id, 1, cell));
+                // Preview of the range the tower will have one level up.
+                _range.Show(world, _session.Upgrades.GetStats(definition, existing.Level + 1).Range);
+            }
+            else
+            {
+                _range.Show(world, _session.Upgrades.GetStats(definition, 1).Range);
+            }
+
+            if (result != CardPlayResult.Invalid && _input.Confirm.WasPressedThisFrame() && !IsPointerOverUi())
+            {
+                _session.Cards.Play(cell);
+                if (_session.Build.TryGetTowerAt(cell, out var played) && _card == null && !_session.Cards.HasOffer)
+                {
+                    SelectTower(played);
+                }
             }
         }
 
         private void TickSelection()
         {
-            if (_selected != null && !_build.TryGetTowerAt(_selected.Cell, out _))
+            if (_selected != null && !_session.Build.TryGetTowerAt(_selected.Cell, out _))
             {
-                ClearSelection(); // Removed by something else.
+                ClearSelection(); // Merged away or removed.
             }
 
             if (_input.Cancel.WasPressedThisFrame())
             {
+                CancelDrag();
                 ClearSelection();
                 return;
             }
 
-            if (!_input.Confirm.WasPressedThisFrame() || IsPointerOverUi())
+            if (_input.Confirm.WasPressedThisFrame() && !IsPointerOverUi())
+            {
+                if (TryGetPointerCell(out var cell) && _session.Build.TryGetTowerAt(cell, out var tower))
+                {
+                    _dragSource = tower;
+                    _pressCell = cell;
+                    _dragging = false;
+                }
+                else
+                {
+                    ClearSelection();
+                }
+            }
+
+            if (_dragSource == null)
             {
                 return;
             }
 
-            if (TryGetPointerCell(out var cell) && _build.TryGetTowerAt(cell, out var tower))
+            var hasCell = TryGetPointerCell(out var pointerCell);
+            if (!_dragging && hasCell && !pointerCell.Equals(_pressCell))
             {
-                SelectTower(tower);
+                _dragging = true;
             }
-            else
+
+            Tower target = null;
+            if (_dragging && hasCell)
             {
-                ClearSelection();
+                _session.Build.TryGetTowerAt(pointerCell, out target);
+                ShowMarker(WorldMapping.ToWorld(pointerCell), MergeService.CanMerge(_dragSource, target));
+            }
+
+            if (!_input.Confirm.WasReleasedThisFrame())
+            {
+                return;
+            }
+
+            var source = _dragSource;
+            var wasDragging = _dragging;
+            CancelDrag();
+            if (!wasDragging)
+            {
+                SelectTower(source);
+            }
+            else if (MergeService.CanMerge(source, target))
+            {
+                _session.Merge.Merge(source, target);
+                SelectTower(target);
             }
         }
 
-        public void SelectTower(Tower tower)
+        private void CancelDrag()
         {
-            _selected = tower;
-            _range.Show(WorldMapping.ToWorld(tower.Cell), tower.Stats.Range);
-            _bus.Publish(new TowerSelected { Tower = tower });
+            _dragSource = null;
+            _dragging = false;
+            _marker.gameObject.SetActive(false);
+        }
+
+        private void ShowMarker(Vector3 world, bool valid)
+        {
+            _marker.gameObject.SetActive(true);
+            _marker.position = world + Vector3.up * _visuals.placementMarkerHeight;
+            _markerRenderer.sharedMaterial = valid ? _visuals.placementValid : _visuals.placementInvalid;
+        }
+
+        private void HideOverlays()
+        {
+            if (_ghost != null)
+            {
+                _ghost.SetActive(false);
+            }
+
+            _marker.gameObject.SetActive(false);
+            if (_selected == null)
+            {
+                _range.Hide();
+            }
         }
 
         private bool TryGetPointerCell(out GridCoord cell)

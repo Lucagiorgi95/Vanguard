@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Game.Core.Battle;
 using Game.Core.Combat;
 using Game.Core.Events;
+using Game.Core.Towers;
 using Game.Presentation.Art;
 using TMPro;
 using UnityEngine;
@@ -62,6 +63,7 @@ namespace Game.Presentation.Battle
                 bus.Subscribe<EnemyKilled>(OnEnemyKilled),
                 bus.Subscribe<EnemyRemoved>(e => _dot.Remove(e.EnemyId)),
                 bus.Subscribe<ProjectileImpact>(OnProjectileImpact),
+                bus.Subscribe<TowerLevelChanged>(OnTowerLevelChanged),
             };
         }
 
@@ -155,6 +157,13 @@ namespace Game.Presentation.Battle
             Play(_impactPool, position, scale);
         }
 
+        private void OnTowerLevelChanged(TowerLevelChanged e)
+        {
+            var position = WorldMapping.ToWorld(e.Tower.Cell);
+            Play(_impactPool, position + Vector3.up * _visuals.projectileHeight, _visuals.levelUpVfxScale);
+            ShowText("Lv " + e.Tower.Level, position + Vector3.up * _visuals.levelUpTextHeight, _visuals.levelUpTextColor, _visuals.levelUpTextScale);
+        }
+
         private void FlushDamageOverTime(float deltaTime)
         {
             _dotFlushed.Clear();
@@ -180,11 +189,15 @@ namespace Game.Presentation.Battle
         private void ShowNumber(float amount, Vector3 position, Color color, float scale, bool critical)
         {
             var shown = Mathf.Max(1, Mathf.RoundToInt(amount));
+            ShowText(critical ? shown + "!" : shown.ToString(), position + Vector3.up * _visuals.damageNumberSpawnHeight, color, scale);
+        }
+
+        private void ShowText(string content, Vector3 origin, Color color, float scale)
+        {
             var text = _numberPool.Get();
-            text.text = critical ? shown + "!" : shown.ToString();
+            text.text = content;
             text.fontSize = _visuals.damageNumberFontSize * scale;
             text.color = color;
-            var origin = position + Vector3.up * _visuals.damageNumberSpawnHeight;
             text.transform.position = origin;
             _numbers.Add(new FloatingNumber { Text = text, Origin = origin, Color = color });
         }

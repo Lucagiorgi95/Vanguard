@@ -35,6 +35,25 @@ namespace Game.EditorTools.Setup
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>Assigns a private [SerializeField] array of object references.</summary>
+        public static void SetReferenceArray(Object target, string fieldName, Object[] values)
+        {
+            var serialized = new SerializedObject(target);
+            var property = serialized.FindProperty(fieldName);
+            if (property == null || !property.isArray)
+            {
+                throw new System.InvalidOperationException($"Array field '{fieldName}' not found on {target.GetType().Name}.");
+            }
+
+            property.arraySize = values.Length;
+            for (var i = 0; i < values.Length; i++)
+            {
+                property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         public static void SetString(Object target, string fieldName, string value)
         {
             var serialized = new SerializedObject(target);

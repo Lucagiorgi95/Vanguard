@@ -35,6 +35,7 @@ namespace Game.Presentation.Battle
             {
                 bus.Subscribe<TowerPlaced>(e => Show(e.Tower)),
                 bus.Subscribe<TowerRemoved>(e => Hide(e.Tower.Id)),
+                bus.Subscribe<TowerLevelChanged>(e => OnLevelChanged(e.Tower)),
             };
         }
 
@@ -77,7 +78,7 @@ namespace Game.Presentation.Battle
 
         private void Show(Tower tower)
         {
-            var instance = _pool.Get(tower.Stats.Model, _parent);
+            var instance = _pool.Get(tower.LevelData.Model, _parent);
             instance.name = $"Tower {tower.Id} ({tower.Definition.Id} lv{tower.Level})";
             instance.transform.localPosition = WorldMapping.ToWorld(tower.Cell);
             instance.transform.localRotation = Quaternion.identity;
@@ -88,6 +89,24 @@ namespace Game.Presentation.Battle
             }
 
             _views[tower.Id] = new View(tower, instance, turret);
+        }
+
+        /// <summary>Every level has its own model: swap it, keeping the turret aim.</summary>
+        private void OnLevelChanged(Tower tower)
+        {
+            if (!_views.TryGetValue(tower.Id, out var old))
+            {
+                return;
+            }
+
+            var aim = old.Turret != null ? old.Turret.rotation : Quaternion.identity;
+            Hide(tower.Id);
+            Show(tower);
+            var turret = _views[tower.Id].Turret;
+            if (turret != null)
+            {
+                turret.rotation = aim;
+            }
         }
 
         private void Hide(int towerId)

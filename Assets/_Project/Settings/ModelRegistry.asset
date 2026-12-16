@@ -43,3 +43,27 @@ MonoBehaviour:
     prefab: {fileID: 2806806557542305705, guid: f90eb26cae097034ba4f090f1d18b97a, type: 3}
   - id: proj_cannonball
     prefab: {fileID: 4064307370387504262, guid: 360dadb6e7a299f4eb210ffa43cf696c, type: 3}
+  - id: tower_archers_lv1
+    prefab: {fileID: 6761932690193537953, guid: 8f82ade506b028b4593e1a2786878036, type: 3}
+  - id: tower_archers_lv2
+    prefab: {fileID: 8951491260441965295, guid: 921fdb4ad2e8be24b808cf52136c1d4f, type: 3}
+  - id: tower_archers_lv3
+    prefab: {fileID: 393843746967592665, guid: a6c748b0117b04e4fb5237fa49839b1f, type: 3}
+  - id: tower_archers_lv4
+    prefab: {fileID: 1871736988146260724, guid: 67ca00b0a590b654a85b21954ddc47a4, type: 3}
+  - id: tower_archers_lv5
+    prefab: {fileID: 3171051569139908234, guid: d4af2a1f9412cc24e956ab6b30996318, type: 3}
+  - id: tower_frost_lv1
+    prefab: {fileID: 6398164252750871468, guid: 5ec7abd96bb82f74cadd3b37b92dec00, type: 3}
+  - id: tower_frost_lv2
+    prefab: {fileID: 6848384805486920841, guid: 79431948a0142ce4cbef6c225ca23daa, type: 3}
+  - id: tower_frost_lv3
+    prefab: {fileID: 4868673492276371165, guid: d39671862ec79194598a30c240bd5695, type: 3}
+  - id: tower_frost_lv4
+    prefab: {fileID: 5917758148508424103, guid: fbf8a79c8dfd6574aa714bb2942744f1, type: 3}
+  - id: tower_frost_lv5
+    prefab: {fileID: 5393852843664306832, guid: 02ecc4724c3bdd74e8497f28757526ba, type: 3}
+  - id: proj_arrow
+    prefab: {fileID: 3767722359086565094, guid: a2d5e4bb7a25a264083ff23775ec5e29, type: 3}
+  - id: proj_frost
+    prefab: {fileID: 8342199626585786355, guid: 41c548b7546d52a409fc82225298ba54, type: 3}

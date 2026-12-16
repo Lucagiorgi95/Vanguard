@@ -21,6 +21,51 @@
           "projectileModel": "proj_cannonball", "projectileSpeed": 11, "splashRadius": 1.2, "critChance": 0.15, "critMultiplier": 1.8,
           "effects": [ { "type": "armorBreak", "magnitude": 0.15, "duration": 2.0 } ] }
       ]
+    },
+    {
+      "id": "archers",
+      "nameKey": "tower.archers.name",
+      "descriptionKey": "tower.archers.desc",
+      "tags": ["physical"],
+      "targets": "both",
+      "defaultPriority": "first",
+      "levels": [
+        { "model": "tower_archers_lv1", "damage": 5, "damageType": "physical", "range": 3.5, "fireInterval": 0.6,
+          "projectileModel": "proj_arrow", "projectileSpeed": 14, "critChance": 0.1, "critMultiplier": 2.0 },
+        { "model": "tower_archers_lv2", "damage": 9, "damageType": "physical", "range": 3.7, "fireInterval": 0.55,
+          "projectileModel": "proj_arrow", "projectileSpeed": 14, "critChance": 0.12, "critMultiplier": 2.0 },
+        { "model": "tower_archers_lv3", "damage": 16, "damageType": "physical", "range": 3.9, "fireInterval": 0.5,
+          "projectileModel": "proj_arrow", "projectileSpeed": 15, "critChance": 0.14, "critMultiplier": 2.1 },
+        { "model": "tower_archers_lv4", "damage": 28, "damageType": "physical", "range": 4.1, "fireInterval": 0.45,
+          "projectileModel": "proj_arrow", "projectileSpeed": 16, "critChance": 0.16, "critMultiplier": 2.2 },
+        { "model": "tower_archers_lv5", "damage": 48, "damageType": "physical", "range": 4.5, "fireInterval": 0.4,
+          "projectileModel": "proj_arrow", "projectileSpeed": 17, "critChance": 0.2, "critMultiplier": 2.5 }
+      ]
+    },
+    {
+      "id": "frost",
+      "nameKey": "tower.frost.name",
+      "descriptionKey": "tower.frost.desc",
+      "tags": ["ice"],
+      "targets": "ground",
+      "defaultPriority": "first",
+      "levels": [
+        { "model": "tower_frost_lv1", "damage": 4, "damageType": "ice", "range": 2.5, "fireInterval": 1.2,
+          "projectileModel": "proj_frost", "projectileSpeed": 8, "splashRadius": 0.9,
+          "effects": [ { "type": "slow", "magnitude": 0.3, "duration": 1.5 } ] },
+        { "model": "tower_frost_lv2", "damage": 7, "damageType": "ice", "range": 2.7, "fireInterval": 1.15,
+          "projectileModel": "proj_frost", "projectileSpeed": 8, "splashRadius": 1.0,
+          "effects": [ { "type": "slow", "magnitude": 0.36, "duration": 1.7 } ] },
+        { "model": "tower_frost_lv3", "damage": 12, "damageType": "ice", "range": 2.9, "fireInterval": 1.1,
+          "projectileModel": "proj_frost", "projectileSpeed": 9, "splashRadius": 1.1,
+          "effects": [ { "type": "slow", "magnitude": 0.42, "duration": 1.9 } ] },
+        { "model": "tower_frost_lv4", "damage": 20, "damageType": "ice", "range": 3.1, "fireInterval": 1.05,
+          "projectileModel": "proj_frost", "projectileSpeed": 9, "splashRadius": 1.2,
+          "effects": [ { "type": "slow", "magnitude": 0.48, "duration": 2.1 } ] },
+        { "model": "tower_frost_lv5", "damage": 34, "damageType": "ice", "range": 3.4, "fireInterval": 1.0,
+          "projectileModel": "proj_frost", "projectileSpeed": 10, "splashRadius": 1.4,
+          "effects": [ { "type": "slow", "magnitude": 0.55, "duration": 2.5 }, { "type": "stun", "magnitude": 0, "duration": 0.3 } ] }
+      ]
     }
   ]
 }

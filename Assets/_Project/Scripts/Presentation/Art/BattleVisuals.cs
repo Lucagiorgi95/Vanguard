@@ -53,6 +53,12 @@ namespace Game.Presentation.Art
         [Tooltip("Poison/burn damage is summed and shown once every this many seconds.")]
         public float damageOverTimeNumberInterval = 0.5f;
 
+        [Header("Tower level up (merge or card)")]
+        public float levelUpVfxScale = 1.6f;
+        public float levelUpTextHeight = 1.4f;
+        public float levelUpTextScale = 1.6f;
+        public Color levelUpTextColor = new Color(1f, 0.85f, 0.25f);
+
         [Header("VFX")]
         [Tooltip("Impact VFX scale for single-target shots (splash shots scale with the splash diameter).")]
         public float singleTargetImpactScale = 0.5f;

@@ -38,10 +38,94 @@ namespace Game.Core.Data
         public TowerRulesConfig Towers { get; set; }
 
         [JsonProperty(Required = Required.Always)]
+        public ExperienceConfig Experience { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public CardRulesConfig Cards { get; set; }
+
+        /// <summary>Card ids of the deck used until the deckbuilder exists (M5). Each id at most once.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public List<string> StarterDeck { get; set; } = new List<string>();
+
+        [JsonProperty(Required = Required.Always)]
         public GameSpeedConfig GameSpeed { get; set; }
 
         [JsonProperty(Required = Required.Always)]
         public DebugConfig Debug { get; set; }
+    }
+
+    /// <summary>
+    /// Battle level curve. EXP needed to go from level L to L+1 = firstLevelExp + expIncreasePerLevel × (L − 1).
+    /// </summary>
+    public sealed class ExperienceConfig
+    {
+        [JsonProperty(Required = Required.Always)]
+        public int FirstLevelExp { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public int ExpIncreasePerLevel { get; set; }
+
+        /// <summary>Card picks granted when the battle starts, before the first wave.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int StartingPicks { get; set; }
+    }
+
+    /// <summary>How a Structure card for a tower type already on the map can be used (D12).</summary>
+    public enum CardMergeMode
+    {
+        /// <summary>The card always places a new level-1 tower.</summary>
+        PlaceOnly = 0,
+
+        /// <summary>The card places a new tower or raises an existing tower of the same type by one level.</summary>
+        PlaceOrUpgrade = 1,
+    }
+
+    public sealed class CardRulesConfig
+    {
+        /// <summary>Cards shown at each level-up.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int OfferSize { get; set; }
+
+        /// <summary>Rerolls of the offer available in one battle.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int RerollsPerBattle { get; set; }
+
+        /// <summary>Structure cards that can be set aside instead of being placed (D13).</summary>
+        [JsonProperty(Required = Required.Always)]
+        public int ReserveSlots { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public CardMergeMode CardMergeMode { get; set; }
+
+        /// <summary>Relative draw weight of each rarity.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public RarityWeights RarityWeights { get; set; }
+    }
+
+    public sealed class RarityWeights
+    {
+        [JsonProperty(Required = Required.Always)]
+        public float Common { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public float Rare { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public float Epic { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public float Legendary { get; set; }
+
+        public float For(CardRarity rarity)
+        {
+            switch (rarity)
+            {
+                case CardRarity.Rare: return Rare;
+                case CardRarity.Epic: return Epic;
+                case CardRarity.Legendary: return Legendary;
+                default: return Common;
+            }
+        }
     }
 
     public sealed class GameSpeedConfig
@@ -343,6 +427,26 @@ namespace Game.Core.Data
         public List<CardDefinition> Cards { get; set; } = new List<CardDefinition>();
     }
 
+    public enum CardType
+    {
+        /// <summary>Struttura: places a tower (or raises one, see CardMergeMode).</summary>
+        Structure = 0,
+
+        /// <summary>Potenziamento: a bonus for the rest of the battle.</summary>
+        Upgrade = 1,
+
+        /// <summary>Percorso: changes the road (M4).</summary>
+        Path = 2,
+    }
+
+    public enum CardRarity
+    {
+        Common = 0,
+        Rare = 1,
+        Epic = 2,
+        Legendary = 3,
+    }
+
     public sealed class CardDefinition
     {
         [JsonProperty(Required = Required.Always)]
@@ -350,6 +454,75 @@ namespace Game.Core.Data
 
         [JsonProperty(Required = Required.Always)]
         public string NameKey { get; set; }
+
+        /// <summary>Card text. Upgrade cards get the bonus in percent as {0}.</summary>
+        [JsonProperty(Required = Required.Always)]
+        public string DescriptionKey { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public CardType Type { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public CardRarity Rarity { get; set; }
+
+        /// <summary>Structure cards: id of the tower in towers.json.</summary>
+        public string Tower { get; set; }
+
+        /// <summary>Upgrade cards: the bonus.</summary>
+        public UpgradeDefinition Upgrade { get; set; }
+
+        /// <summary>Upgrade cards: how many times the card can be taken in one battle (0 = no limit).</summary>
+        public int MaxStacks { get; set; }
+    }
+
+    public enum UpgradeScope
+    {
+        /// <summary>Every tower.</summary>
+        All = 0,
+
+        /// <summary>Towers with the synergy tag in "tag".</summary>
+        Tag = 1,
+
+        /// <summary>Towers of the type in "tower".</summary>
+        Tower = 2,
+    }
+
+    public enum UpgradeStat
+    {
+        /// <summary>Damage × (1 + sum of bonuses).</summary>
+        Damage = 0,
+
+        /// <summary>Range × (1 + sum).</summary>
+        Range = 1,
+
+        /// <summary>Shots per second × (1 + sum).</summary>
+        FireRate = 2,
+
+        /// <summary>Splash radius × (1 + sum); single-target towers stay single-target.</summary>
+        SplashRadius = 3,
+
+        /// <summary>Critical chance + sum (absolute, capped at 1).</summary>
+        CritChance = 4,
+    }
+
+    /// <summary>A battle-long bonus. Taking the card again adds the value again.</summary>
+    public sealed class UpgradeDefinition
+    {
+        [JsonProperty(Required = Required.Always)]
+        public UpgradeScope Scope { get; set; }
+
+        /// <summary>Scope "tag": the synergy tag.</summary>
+        public DamageType Tag { get; set; }
+
+        /// <summary>Scope "tower": the tower id.</summary>
+        public string Tower { get; set; }
+
+        [JsonProperty(Required = Required.Always)]
+        public UpgradeStat Stat { get; set; }
+
+        /// <summary>0.2 = +20% (CritChance: +0.2 absolute).</summary>
+        [JsonProperty(Required = Required.Always)]
+        public float Value { get; set; }
     }
 
     public sealed class WavesFile : DataFile

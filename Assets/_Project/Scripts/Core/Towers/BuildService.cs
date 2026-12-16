@@ -11,8 +11,11 @@ namespace Game.Core.Towers
     /// <summary>A tower on the map.</summary>
     public sealed class Tower
     {
-        internal Tower(int id, TowerDefinition definition, int level, GridCoord cell)
+        private readonly UpgradeService _upgrades;
+
+        internal Tower(int id, TowerDefinition definition, int level, GridCoord cell, UpgradeService upgrades)
         {
+            _upgrades = upgrades;
             Id = id;
             Definition = definition;
             Level = level;
@@ -42,7 +45,13 @@ namespace Game.Core.Towers
         /// <summary>Enemy aimed at by the last shot, or -1. Views turn the turret towards it.</summary>
         public int CurrentTargetId { get; internal set; } = -1;
 
-        public TowerLevelDefinition Stats => Definition.Levels[Level - 1];
+        /// <summary>Data of the current level, as written in towers.json.</summary>
+        public TowerLevelDefinition LevelData => Definition.Levels[Level - 1];
+
+        /// <summary>Current stats, upgrades included.</summary>
+        public TowerStats Stats => _upgrades.GetStats(Definition, Level);
+
+        public int MaxLevel => Definition.Levels.Count;
     }
 
     public enum PlacementResult
@@ -67,18 +76,26 @@ namespace Game.Core.Towers
         public Tower Tower;
     }
 
+    public struct TowerLevelChanged : IGameEvent
+    {
+        public Tower Tower;
+        public int OldLevel;
+    }
+
     /// <summary>Places and removes towers. Towers only go on empty ground cells, one per cell.</summary>
     public sealed class BuildService
     {
         private readonly GridMap _grid;
         private readonly IEventBus _bus;
         private readonly GameData _data;
+        private readonly UpgradeService _upgrades;
         private readonly List<Tower> _towers = new List<Tower>();
         private readonly Dictionary<GridCoord, Tower> _byCell = new Dictionary<GridCoord, Tower>();
         private int _nextId = 1;
 
-        public BuildService(GridMap grid, IEventBus bus, GameData data)
+        public BuildService(GridMap grid, IEventBus bus, GameData data, UpgradeService upgrades)
         {
+            _upgrades = upgrades ?? throw new ArgumentNullException(nameof(upgrades));
             _grid = grid ?? throw new ArgumentNullException(nameof(grid));
             _bus = bus ?? throw new ArgumentNullException(nameof(bus));
             _data = data ?? throw new ArgumentNullException(nameof(data));
@@ -119,7 +136,7 @@ namespace Game.Core.Towers
                 throw new InvalidOperationException($"Cannot place '{towerId}' at {cell}: {check}.");
             }
 
-            var tower = new Tower(_nextId++, definition, level, cell);
+            var tower = new Tower(_nextId++, definition, level, cell, _upgrades);
             _towers.Add(tower);
             _byCell.Add(cell, tower);
             _bus.Publish(new TowerPlaced { Tower = tower });
@@ -129,6 +146,29 @@ namespace Game.Core.Towers
         public bool TryGetTowerAt(GridCoord cell, out Tower tower)
         {
             return _byCell.TryGetValue(cell, out tower);
+        }
+
+        /// <summary>Changes a tower's level (merge, Structure card on an existing tower).</summary>
+        public void SetLevel(Tower tower, int level)
+        {
+            if (tower == null || !_towers.Contains(tower))
+            {
+                throw new ArgumentException("Tower is not on the map.", nameof(tower));
+            }
+
+            if (level < 1 || level > tower.MaxLevel)
+            {
+                throw new ArgumentOutOfRangeException(nameof(level), level, $"Tower '{tower.Definition.Id}' has levels 1..{tower.MaxLevel}.");
+            }
+
+            var old = tower.Level;
+            if (old == level)
+            {
+                return;
+            }
+
+            tower.Level = level;
+            _bus.Publish(new TowerLevelChanged { Tower = tower, OldLevel = old });
         }
 
         public void Remove(Tower tower)
